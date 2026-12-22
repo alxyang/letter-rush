@@ -1,0 +1,228 @@
+// Plays the built game in a real browser, phone-sized (swiping) and computer-sized (typing).
+// Run `npm run build` first. SHOTS=<folder> also saves screenshots.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { preview } from 'vite';
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const shots = process.env.SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+
+const server = await preview({ preview: { port: 4179, strictPort: true }, logLevel: 'error' });
+const url = 'http://localhost:4179/';
+const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+const { defaultBrowserType: _, ...iphone } = devices['iPhone 14'];
+
+async function run(name, options, phone) {
+  const context = await browser.newContext(options);
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const shot = async (n, fullPage = false) => shots && page.screenshot({ path: `${shots}/${name}-${n}.png`, fullPage });
+  const button = (n) => page.getByRole('button', { name: n });
+  const noSideways = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: page is wider than the screen`);
+
+  /** Finds words on the visible board without help from the app: a plain search over a few hundred common words. */
+  const wordsOnBoard = async () => {
+    const label = await page.locator('.board').getAttribute('aria-label');
+    const tiles = label.replace('Board: ', '').split(' ');
+    const size = Math.sqrt(tiles.length);
+    const text = await page.evaluate(() => fetch('./words.txt').then((r) => r.text()));
+    let prev = '';
+    const words = [];
+    for (const m of text.matchAll(/([A-Z])([a-z]*)([1-4]?)/g)) {
+      prev = prev.slice(0, m[1].charCodeAt(0) - 65) + m[2];
+      if (m[3] === '1') words.push(prev);
+    }
+    const near = (a, b) => a !== b && Math.abs((a % size) - (b % size)) < 2 && Math.abs(Math.floor(a / size) - Math.floor(b / size)) < 2;
+    const walk = (w, path) => {
+      const s = path.map((i) => tiles[i]).join('');
+      if (s === w) return path;
+      if (!w.startsWith(s)) return null;
+      for (let i = 0; i < tiles.length; i++) {
+        if (path.includes(i) || (path.length && !near(path.at(-1), i))) continue;
+        const r = walk(w, [...path, i]);
+        if (r) return r;
+      }
+      return null;
+    };
+    return words.map((w) => ({ word: w, path: walk(w, []) })).filter((x) => x.path);
+  };
+  const centre = async (i) => {
+    const b = await page.locator('.board').boundingBox();
+    const size = Math.sqrt(await page.locator('.board .letters b').count());
+    return [b.x + ((i % size) + 0.5) * (b.width / size), b.y + (Math.floor(i / size) + 0.5) * (b.height / size)];
+  };
+  const swipe = async (path, hold) => {
+    await page.mouse.move(...(await centre(path[0])));
+    await page.mouse.down();
+    for (const c of path.slice(1)) await page.mouse.move(...(await centre(c)), { steps: 4 });
+    if (hold) await hold();
+    await page.mouse.up();
+  };
+  const enter = async (w) => (phone ? swipe(w.path) : (await page.keyboard.type(w.word), page.keyboard.press('Enter')));
+
+  // Home
+  await page.goto(url);
+  await button(/Start a rush/).waitFor();
+  await page.waitForTimeout(900);
+  await noSideways();
+  await shot('home', true);
+  assert.ok(await button(/Return trip/).isDisabled(), 'nothing to come back yet');
+
+  // A rush
+  await button(/Start a rush/).click();
+  assert.equal((await page.locator('.board .letters').innerText()).trim(), '', 'letters are hidden until Go');
+  await shot('ready');
+  await button('Go').click();
+  const words = (await wordsOnBoard()).sort((a, b) => b.word.length - a.word.length);
+  const short = words.filter((w) => w.word.length === 3);
+  await enter(words[0]);
+  await page.getByText(`${words[0].word.toUpperCase()} +`).waitFor();
+  await enter(words[0]);
+  await page.getByText('already found').waitFor();
+  await enter(short[0]);
+  await page.getByText(`${short[0].word.toUpperCase()} +1`).waitFor();
+  assert.equal(await page.locator('.found li').count(), 2);
+  if (phone) {
+    // Letter by letter, tapping the last one again to finish.
+    await page.waitForTimeout(800);
+    const tapped = short.find((w) => w !== short[0]);
+    for (const c of [...tapped.path, tapped.path.at(-1)]) await page.touchscreen.tap(...(await centre(c)));
+    await page.getByText(`${tapped.word.toUpperCase()} +1`).waitFor();
+  } else {
+    await page.keyboard.type('zzzz');
+    await page.keyboard.press('Enter');
+    await page.getByText(/ZZZZ: not/).waitFor();
+  }
+  await page.waitForTimeout(800);
+  await swipe(words[1].path, () => shot('playing'));
+  await noSideways();
+
+  if (phone) {
+    // A swipe right after a word, starting beside where that one ended, is a new word.
+    const size = 4;
+    const beside = (a, b) => a !== b && Math.abs((a % size) - (b % size)) < 2 && Math.abs(Math.floor(a / size) - Math.floor(b / size)) < 2;
+    const fresh = words.filter((w) => w.word.length === 4);
+    const pair = fresh.flatMap((a) => fresh.filter((b) => a !== b && beside(a.path.at(-1), b.path[0])).map((b) => [a, b]))[0];
+    if (pair) {
+      await swipe(pair[0].path);
+      await swipe(pair[1].path);
+      await page.getByText(new RegExp(`^${pair[1].word.toUpperCase()}( \\+|: already)`)).waitFor();
+    }
+  }
+
+  // Pausing hides the board and stops the clock.
+  await button('Pause').click();
+  assert.equal((await page.locator('.board .letters').innerText()).trim(), '');
+  const stopped = await page.locator('time').innerText();
+  await page.waitForTimeout(1300);
+  assert.equal(await page.locator('time').innerText(), stopped);
+  await button('Carry on').click();
+  await button('I’m done').click();
+
+  // Review
+  await page.getByRole('heading', { name: 'Rush review' }).waitFor();
+  await page.waitForTimeout(900);
+  await noSideways();
+  await shot('review', true);
+  await page.locator('.list button').nth(3).click();
+  const chosen = (await page.locator('.list button').nth(3).innerText()).split(/\s/)[0];
+  assert.equal((await page.locator('.shown b').innerText()).toLowerCase(), chosen);
+  await page.getByRole('tab', { name: /Found/ }).click();
+  assert.ok((await page.locator('.list li').count()) >= 3);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('letter-rush:v1')));
+  assert.equal((await saved()).rounds.length, 1);
+
+  // The same board again: it isn't counted twice.
+  await button('Replay this board').click();
+  await button('Go').click();
+  assert.deepEqual((await wordsOnBoard()).map((w) => w.word).sort(), words.map((w) => w.word).sort());
+  await button('I’m done').click();
+  await page.getByText(/Last time on this board/).waitFor();
+  assert.equal((await saved()).rounds.length, 1);
+  await button('Home').click();
+
+  // Drills
+  for (const [label, id] of [[/Connections/, 'family'], [/Short hops/, 'short'], [/Long haul/, 'long'], [/Return trip/, 'comeback']]) {
+    await button(label).click();
+    await button('Go').click();
+    if (id !== 'short') {
+      await button('Give me a letter').click();
+      assert.equal((await page.locator('.slots').innerText()).replace(/\s/g, '').length, 1);
+      if (phone) assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), `${id} fits the phone without scrolling`);
+    }
+    await shot(`drill-${id}`);
+    await noSideways();
+    await button('I’m done').click();
+    await page.getByRole('heading', { name: /review/ }).waitFor();
+    if (id === 'family') await shot('drill-review', true);
+    await button('Home').click();
+  }
+
+  // Finding every target ends a drill by itself.
+  await button(/Return trip/).click();
+  await button('Go').click();
+  const goal = await page.locator('.slots li').count();
+  for (const w of await wordsOnBoard()) {
+    if (await page.getByRole('heading', { name: 'Return trip review' }).count()) break;
+    if ((await saved()).words[w.word]?.due !== undefined) await enter(w);
+  }
+  await page.getByText(`${goal}/${goal}`).waitFor();
+  await button('Home').click();
+
+  // The clock ends a round.
+  await button(/Settings/).click();
+  await button('5×5').click();
+  await button('1:00').click();
+  await button('Go long').click();
+  assert.equal(await page.locator('#points-5').inputValue(), '16');
+  await noSideways();
+  await shot('settings', true);
+  await button('Home').click();
+  await page.clock.install();
+  await button(/Start a rush.*5×5 board, 1:00/).click();
+  await button('Go').click();
+  assert.equal(await page.locator('.board .letters b').count(), 25);
+  await shot('five');
+  await page.clock.runFor(61_000);
+  await page.getByRole('heading', { name: 'Rush review' }).waitFor();
+  await button('Home').click();
+
+  // Progress, with a history to draw.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('letter-rush:v1'));
+    const base = s.rounds[0];
+    s.rounds = Array.from({ length: 24 }, (_, i) => ({
+      ...base, at: Date.now() - (24 - i) * 86_400_000, score: 18 + i + (i % 5) * 3, share: 0.16 + i * 0.008 + (i % 4) * 0.02, words: 12 + Math.round(i / 2) + (i % 3), letters: (12 + i / 2) * (3.6 + i * 0.02), seconds: 90,
+      patterns: { s: [9, 22], ed: [2, 9], er: [1, 8], ing: [1, 5], l3: [14, 24], l4: [10, 30], l5: [2, 11], l6: [1, 7] },
+    }));
+    localStorage.setItem('letter-rush:v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await button(/Progress/).click();
+  await page.locator('.trend').waitFor();
+  await page.locator('.chart').hover({ position: { x: 150, y: 60 } });
+  await page.locator('.chart p:not(.still)').waitFor();
+  await noSideways();
+  await shot('progress', true);
+
+  assert.deepEqual(errors, []);
+  console.log(`${name}: ok`);
+  await context.close();
+}
+
+try {
+  const results = await Promise.allSettled([
+    run('phone', iphone, true),
+    run('computer', { viewport: { width: 1440, height: 900 } }, false),
+  ]);
+  for (const r of results) if (r.status === 'rejected') console.error(r.reason);
+  if (results.some((r) => r.status === 'rejected')) process.exitCode = 1;
+} finally {
+  await browser.close();
+  await server.close();
+}

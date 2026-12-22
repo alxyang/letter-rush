@@ -1,0 +1,27 @@
+{
+  "name": "letter-rush",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "e2e": "node e2e/run.mjs",
+    "words": "node scripts/build-words.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/overpass": "^5.3.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "an-array-of-english-words": "^2.0.0",
+    "naughty-words": "^1.2.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "wordlist-english": "^1.2.1"
+  }
+}
