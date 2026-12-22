@@ -35,7 +35,7 @@ async function run(name, options, phone) {
     const words = [];
     for (const m of text.matchAll(/([A-Z])([a-z]*)([1-4]?)/g)) {
       prev = prev.slice(0, m[1].charCodeAt(0) - 65) + m[2];
-      if (m[3] === '1') words.push(prev);
+      if (m[3] === '1' || m[3] === '2') words.push(prev);
     }
     const near = (a, b) => a !== b && Math.abs((a % size) - (b % size)) < 2 && Math.abs(Math.floor(a / size) - Math.floor(b / size)) < 2;
     const walk = (w, path) => {
@@ -124,6 +124,45 @@ async function run(name, options, phone) {
   await button('Carry on').click();
   await button('I’m done').click();
 
+  // The words left: a hint every five seconds, each giving more of the word away.
+  await page.getByRole('heading', { name: 'Round over' }).waitFor();
+  await shot('round-over');
+  await button('Find the rest').click();
+  const left = async () => Number(await page.locator('.left b').innerText());
+  const shown = async () => (await page.locator('.now .slots').innerText()).replace(/\s/g, '').toLowerCase();
+  const total = await left();
+  assert.ok(total > 25, 'plenty left to find');
+  assert.equal(await page.locator('.now .slots').count(), 0, 'no hint straight away');
+  await page.locator('.now .slots').waitFor();
+  const first = await shown();
+  assert.ok(first.length === 1 || first === 'qu');
+  await page.waitForFunction((n) => document.querySelector('.now .slots')?.innerText.replace(/\s/g, '').length > n, first.length);
+  await shot('catch-up');
+  await button('Hint now').click();
+  const given = await shown();
+  assert.equal(given.length, await page.locator('.now .slots i').count(), 'the third hint is the whole word');
+  assert.ok(given.startsWith(first));
+  await enter({ word: given, path: (await wordsOnBoard()).find((w) => w.word === given).path });
+  await page.getByText(`${given.toUpperCase()}, ${total - 1} left`).waitFor();
+  // Dropping a word takes it off the list for good.
+  for (let i = 0; i < 3; i++) await button('Hint now').click();
+  await page.waitForTimeout(800);
+  const unwanted = await shown();
+  await button('Not a word to me').click();
+  assert.equal(await left(), total - 2);
+  await noSideways();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), `${name}: catching up fits without scrolling`);
+  if (phone) await button('Review').click();
+  else {
+    // Every last one: the review opens by itself.
+    for (const w of words) {
+      if (w.word === unwanted) continue;
+      await page.keyboard.type(w.word);
+      await page.keyboard.press('Enter');
+    }
+    await page.getByText('every word you’d missed').waitFor().catch(() => page.getByText(/Then you caught/).waitFor());
+  }
+
   // Review
   await page.getByRole('heading', { name: 'Rush review' }).waitFor();
   await page.waitForTimeout(900);
@@ -136,12 +175,14 @@ async function run(name, options, phone) {
   assert.ok((await page.locator('.list li').count()) >= 3);
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('letter-rush:v1')));
   assert.equal((await saved()).rounds.length, 1);
+  assert.deepEqual((await saved()).dropped, [unwanted]);
 
   // The same board again: it isn't counted twice.
   await button('Replay this board').click();
   await button('Go').click();
   assert.deepEqual((await wordsOnBoard()).map((w) => w.word).sort(), words.map((w) => w.word).sort());
   await button('I’m done').click();
+  await button('See the review').click();
   await page.getByText(/Last time on this board/).waitFor();
   assert.equal((await saved()).rounds.length, 1);
   await button('Home').click();
@@ -158,6 +199,7 @@ async function run(name, options, phone) {
     await shot(`drill-${id}`);
     await noSideways();
     await button('I’m done').click();
+    await button('See the review').click();
     await page.getByRole('heading', { name: /review/ }).waitFor();
     if (id === 'family') await shot('drill-review', true);
     await button('Home').click();
@@ -189,6 +231,7 @@ async function run(name, options, phone) {
   assert.equal(await page.locator('.board .letters b').count(), 25);
   await shot('five');
   await page.clock.runFor(61_000);
+  await button('See the review').click();
   await page.getByRole('heading', { name: 'Rush review' }).waitFor();
   await button('Home').click();
 
@@ -211,6 +254,14 @@ async function run(name, options, phone) {
   await shot('progress', true);
 
   assert.deepEqual(errors, []);
+
+  // With no network, as an installed app may be.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  await button(/Start a rush/).click();
+  await button('Go').click();
+  assert.ok(await page.evaluate(() => document.fonts.check('700 20px "Overpass Variable"')), 'the font works offline');
   console.log(`${name}: ok`);
   await context.close();
 }

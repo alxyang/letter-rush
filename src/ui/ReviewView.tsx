@@ -18,12 +18,22 @@ export function ReviewView(p: {
   result: Review;
   seconds: number;
   save: Save;
+  /** The misses found afterwards, with no clock. */
+  caught: string[];
   onToggle: (word: string) => void;
+  onDrop: (word: string) => void;
   onReplay: () => void;
   onNext: () => void;
   onHome: () => void;
 }) {
-  const { round, result: r, save } = p;
+  const { round, save } = p;
+  const kept = (w: string) => !save.dropped.includes(w);
+  const r: Review = {
+    ...p.result,
+    missed: p.result.missed.filter((w) => kept(w.word)),
+    added: p.result.added.filter(kept),
+    clusters: p.result.clusters.map((c) => ({ ...c, missed: c.missed.filter(kept) })).filter((c) => c.missed.length),
+  };
   const rush = round.mode === 'rush';
   const [shown, setShown] = useState<string | null>(r.missed[0]?.word ?? r.found[0] ?? null);
   const [tab, setTab] = useState<'missed' | 'found' | 'rare'>(r.missed.length ? 'missed' : 'found');
@@ -51,6 +61,7 @@ export function ReviewView(p: {
           {rush
             ? `You found ${r.studyFound} of the ${r.studyTotal} words worth knowing here, ${pct}% of their points, at ${perMinute.toFixed(1)} words a minute.`
             : r.missed.length ? 'The ones you missed are below.' : 'You found every one.'}
+          {p.caught.length > 0 && ` Then you caught ${p.caught.length === p.result.missed.length ? 'every word you’d missed' : `${p.caught.length} of the ${p.result.missed.length} you’d missed`}.`}
           {before !== undefined && ` Last time on this board: ${before}%.`}
         </p>
       </section>
@@ -61,10 +72,13 @@ export function ReviewView(p: {
           {shown && (
             <>
               <b>{shown.toUpperCase()}</b> <span>{points(shown, save.settings.points)} {points(shown, save.settings.points) === 1 ? 'pt' : 'pts'}</span>
-              {!r.found.includes(shown) && tab !== 'rare' && !round.replay && (
-                <button class="plain" aria-pressed={isComeback(shown)} onClick={() => p.onToggle(shown)}>
-                  {isComeback(shown) ? 'Coming back' : 'Bring it back'}
-                </button>
+              {r.missed.some((w) => w.word === shown) && (
+                <>
+                  <button class="plain" onClick={() => { p.onDrop(shown); setShown(r.missed.find((w) => w.word !== shown)?.word ?? null); }}>Not a word to me</button>
+                  <button class="plain" aria-pressed={isComeback(shown)} onClick={() => p.onToggle(shown)}>
+                    {isComeback(shown) ? 'Coming back' : 'Bring it back'}
+                  </button>
+                </>
               )}
             </>
           )}
@@ -91,13 +105,13 @@ export function ReviewView(p: {
           <button role="tab" aria-selected={tab === 'found'} onClick={() => setTab('found')}>Found {r.found.length}</button>
           {r.missedRare.length > 0 && <button role="tab" aria-selected={tab === 'rare'} onClick={() => setTab('rare')}>Rare {r.missedRare.length}</button>}
         </div>
-        {tab === 'missed' && r.missed.length > 0 && <p class="aside">Most useful first. Tap a word to see its route.</p>}
+        {tab === 'missed' && r.missed.length > 0 && <p class="aside">Most useful first. Tap a word to see its route.{p.caught.length > 0 && ' A tick means you caught it afterwards.'}</p>}
         {tab === 'rare' && <p class="aside">Obscure words that also count. They’re left out of your percentage.</p>}
         <ul class="list">
           {(all ? words : words.slice(0, FIRST)).map((w) => (
             <li key={w}>
               <button class={isComeback(w) ? 'back' : ''} aria-pressed={shown === w} onClick={() => setShown(w)}>
-                {w} <span>{points(w, save.settings.points)}</span>
+                {w} <span>{tab === 'missed' && p.caught.includes(w) ? '✓' : points(w, save.settings.points)}</span>
               </button>
             </li>
           ))}

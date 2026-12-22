@@ -7,6 +7,7 @@ It runs entirely in the browser. There is no server and no account, and your pro
 ## How it trains you
 
 - **Rush**: a full board against the clock. Set the board size, clock, shortest word and points to match the rules you play by.
+- **The words left**: when a round ends, the same board stays up with no clock and a count of the words you missed. Find them all if you can. Every five seconds you get a hint for one of them: its first letter, then half the word, then all of it.
 - **Review**: every word that was on the board, most useful misses first. Tap one to see its route, or replay the board. It also points out near misses, such as "You found PLATE but not PLATES or PETAL".
 - **Drills**
   - **Connections**: stretch one word into its relatives (endings, letters in front, rearrangements).
@@ -16,6 +17,10 @@ It runs entirely in the browser. There is no server and no account, and your pro
 - **Progress**: points found, words a minute, word length, and the kinds of word you find least.
 
 Percentages count only common and familiar words. Rare ones score but are never held against you.
+
+## What counts as a word
+
+Any word in a public list of about 241,000 (3 to 12 letters) scores. You're only asked for the 58,000 or so that a second public list, which grades words by how common they are, puts in its everyday and familiar levels. If you don't think one of those is a word, press "Not a word to me" and you won't be asked for it again. Settings lists the words you've dropped.
 
 ## Run it
 

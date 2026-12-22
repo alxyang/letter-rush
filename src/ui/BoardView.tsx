@@ -6,6 +6,8 @@ interface Props {
   path: readonly number[];
   /** Set to let the player draw. Called with the path so far, and once more with `done` when it's finished. */
   onPath?: (path: number[], done: boolean) => void;
+  /** Tiles to ring as a hint, joined in order. */
+  hint?: readonly number[];
   /** How the last word went, for a moment after it. */
   flash?: 'good' | 'bad' | 'again' | null;
   /** Draws the line in, for showing where a word was. */
@@ -14,7 +16,7 @@ interface Props {
 }
 
 /** The tiles, with the line that joins them between the tiles and their letters. */
-export function BoardView({ board, path, onPath, flash, animate, label }: Props) {
+export function BoardView({ board, path, hint, onPath, flash, animate, label }: Props) {
   const { size, tiles } = board;
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; path: number[]; x: number; y: number; moved: boolean; start: number; closing: boolean } | null>(null);
@@ -94,6 +96,12 @@ export function BoardView({ board, path, onPath, flash, animate, label }: Props)
     >
       <div class="grid">{tiles.map((_, i) => <i key={i} class={on.has(i) ? 'on' : ''} />)}</div>
       <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        {hint && hint.length > 0 && (
+          <g class="hint">
+            <polyline points={hint.map(spot).join(' ')} />
+            {hint.map((c) => <circle key={c} cx={(c % size) + 0.5} cy={Math.floor(c / size) + 0.5} r={0.36} />)}
+          </g>
+        )}
         {path.length > 0 && (
           <>
             <polyline key={animate ? path.join() : 'line'} class={animate ? 'line draw' : 'line'} pathLength={1} points={path.map(spot).join(' ')} />

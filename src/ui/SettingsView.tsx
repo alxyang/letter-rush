@@ -71,6 +71,18 @@ export function SettingsView({ save, change, onHome }: { save: Save; change: (f:
       <Choice name="Hide missed words in a rush" value={s.mixIn ? 1 : 0} options={[[1, 'Yes, up to two'], [0, 'No']]} onPick={(v) => set({ mixIn: !!v })} />
       <Choice name="Sound" value={s.sound ? 1 : 0} options={[[1, 'On'], [0, 'Off']]} onPick={(v) => set({ sound: !!v })} />
 
+      {save.dropped.length > 0 && (
+        <section class="backup">
+          <h2>Words you’ve dropped</h2>
+          <p class="aside">You’re never asked for these. Tap one to put it back.</p>
+          <ul class="list">
+            {save.dropped.map((w) => (
+              <li key={w}><button aria-label={`Put back ${w}`} onClick={() => change((x) => { x.dropped = x.dropped.filter((d) => d !== w); })}>{w}</button></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section class="backup">
         <h2>Backup</h2>
         <p class="aside">Your progress is kept only in this browser. To move it to another device, copy a backup here and paste it there.</p>
@@ -81,7 +93,7 @@ export function SettingsView({ save, change, onHome }: { save: Save; change: (f:
           <button class="plain" disabled={!text.trim()} onClick={restore}>Replace my progress with this</button>
           {sure ? (
             <>
-              <button class="plain danger" onClick={() => { change((x) => Object.assign(x, emptySave(), { settings: x.settings })); setSure(false); setMessage('Progress erased.'); }}>Yes, erase it all</button>
+              <button class="plain danger" onClick={() => { change((x) => Object.assign(x, emptySave(), { settings: x.settings, dropped: x.dropped })); setSure(false); setMessage('Progress erased.'); }}>Yes, erase it all</button>
               <button class="plain" onClick={() => setSure(false)}>Keep it</button>
             </>
           ) : <button class="plain" onClick={() => setSure(true)}>Erase my progress</button>}

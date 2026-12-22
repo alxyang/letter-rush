@@ -43,6 +43,8 @@ export interface Save {
   turn: number;
   rounds: RoundRecord[];
   words: Record<string, WordStat>;
+  /** Words the player doesn't count as real, never asked for again. */
+  dropped: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -57,14 +59,14 @@ export const DEFAULT_SETTINGS: Settings = {
 const KEY = 'letter-rush:v1';
 const MAX_ROUNDS = 1000;
 
-export const emptySave = (): Save => ({ version: 1, settings: { ...DEFAULT_SETTINGS }, turn: 0, rounds: [], words: {} });
+export const emptySave = (): Save => ({ version: 1, settings: { ...DEFAULT_SETTINGS }, turn: 0, rounds: [], words: {}, dropped: [] });
 
 /** Reads a save from text, or null if it isn't one. */
 export function parseSave(text: string): Save | null {
   try {
     const s = JSON.parse(text) as Partial<Save>;
     if (s?.version !== 1 || !Array.isArray(s.rounds) || typeof s.words !== 'object' || !s.words) return null;
-    return { version: 1, settings: { ...DEFAULT_SETTINGS, ...s.settings }, turn: Number(s.turn) || 0, rounds: s.rounds, words: s.words };
+    return { version: 1, settings: { ...DEFAULT_SETTINGS, ...s.settings }, turn: Number(s.turn) || 0, rounds: s.rounds, words: s.words, dropped: Array.isArray(s.dropped) ? s.dropped : [] };
   } catch {
     return null;
   }
@@ -100,6 +102,12 @@ export function addComeback(save: Save, word: string): void {
     stat.streak = 0;
     stat.due = save.turn;
   }
+}
+
+/** Stops asking for a word, for good. */
+export function dropWord(save: Save, word: string): void {
+  if (!save.dropped.includes(word)) save.dropped.push(word);
+  delete save.words[word];
 }
 
 export function dropComeback(save: Save, word: string): void {

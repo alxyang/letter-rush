@@ -11,6 +11,8 @@ export class Dictionary {
   readonly masks: Int32Array;
   private index = new Map<string, number>();
   private anagramIndex?: Map<string, string[]>;
+  /** The usual tier of each word the player has dropped. */
+  private dropped = new Map<string, Tier>();
 
   /** `text` is public/words.txt; the format is described in scripts/build-words.mjs. */
   constructor(text: string) {
@@ -33,6 +35,20 @@ export class Dictionary {
   tier(word: string): Tier | 0 {
     const i = this.index.get(word);
     return i === undefined ? 0 : this.tiers[i];
+  }
+
+  /** Sets the words the player doesn't count as worth learning. They still score, but are never asked for. */
+  setDropped(words: readonly string[]): void {
+    if (words.length === this.dropped.size && words.every((w) => this.dropped.has(w))) return;
+    for (const [w, t] of this.dropped) this.tiers[this.index.get(w)!] = t;
+    this.dropped.clear();
+    for (const w of words) {
+      const i = this.index.get(w);
+      if (i === undefined || this.dropped.has(w)) continue;
+      this.dropped.set(w, this.tiers[i]);
+      this.tiers[i] = 4;
+    }
+    this.anagramIndex = undefined;
   }
 
   /** Worth learning: a real word that isn't obscure or crude. */

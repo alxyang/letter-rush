@@ -33,16 +33,19 @@ const MAX_NEW_COMEBACKS = 6;
 export const MAX_COMEBACKS = 30;
 
 /** The words a round is judged on: its targets in a drill, else every study word on the board. */
-const goals = (round: Round) => {
-  if (round.mode === 'rush') return round.all.filter((w) => w.tier <= STUDY_TIER);
+const goals = (round: Round, save: Save) => {
   const t = new Set(round.targets);
-  return round.all.filter((w) => t.has(w.word));
+  return round.all.filter((w) => (round.mode === 'rush' ? w.tier <= STUDY_TIER : t.has(w.word)) && !save.dropped.includes(w.word));
 };
+
+/** How many letters to give away: the first, then half, then the whole word. */
+export const hintLetters = (word: string, step: number) =>
+  step >= 3 ? word.length : step === 2 ? Math.max(2, Math.ceil(word.length / 2)) : 1 + Number(word.startsWith('qu'));
 
 export function review(round: Round, found: readonly string[], save: Save): Review {
   const table: PointTable = save.settings.points;
   const got = new Set(found);
-  const goal = goals(round);
+  const goal = goals(round, save);
   const total = goal.reduce((n, w) => n + points(w.word, table), 0);
   const earned = goal.reduce((n, w) => n + (got.has(w.word) ? points(w.word, table) : 0), 0);
 
@@ -92,7 +95,7 @@ export function record(round: Round, r: Review, seconds: number, save: Save, dic
   if (round.replay) return;
   save.turn++;
   const got = new Set(r.found);
-  const goal = goals(round);
+  const goal = goals(round, save);
   for (const w of goal) countWord(save, w.word, got.has(w.word));
   for (const w of r.added) addComeback(save, w);
   if (round.mode !== 'rush') return;

@@ -2,7 +2,18 @@
 // everything else is fetched fresh when there is a network.
 const CACHE = 'letter-rush-1';
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './words.txt'])).then(() => self.skipWaiting()));
+  // The page, its script and styles, and the font they use, so the first visit is enough to play offline.
+  e.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      const html = await (await fetch('./')).text();
+      const files = html.match(/assets\/[^"]+/g) || [];
+      const css = files.find((f) => f.endsWith('.css'));
+      const font = css && (await (await fetch(css)).text()).match(/overpass-latin-wght-normal[^)"']+/);
+      await cache.addAll(['./', './words.txt', ...files, ...(font ? [`assets/${font[0]}`] : [])]);
+      await self.skipWaiting();
+    })(),
+  );
 });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

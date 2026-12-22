@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { record, review, type Review } from '../engine/review';
 import { makeRound, type Mode, type Round } from '../engine/rounds';
-import { addComeback, dropComeback, load, persist, type Save } from '../engine/store';
+import { addComeback, dropComeback, dropWord, load, persist, type Save } from '../engine/store';
 import { Dictionary } from '../engine/words';
+import { CatchUp } from './CatchUp';
 import { Home } from './Home';
 import { Play } from './Play';
 import { Progress } from './Progress';
@@ -12,7 +13,8 @@ import { SettingsView } from './SettingsView';
 type View =
   | { at: 'home' | 'progress' | 'settings' }
   | { at: 'play'; round: Round; key: number }
-  | { at: 'review'; round: Round; result: Review; seconds: number };
+  | { at: 'catchup'; round: Round; result: Review; seconds: number }
+  | { at: 'review'; round: Round; result: Review; seconds: number; caught: string[] };
 
 export function App() {
   const save = useMemo(load, []);
@@ -27,7 +29,11 @@ export function App() {
     setFailed(false);
     fetch('./words.txt')
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-      .then((t) => setDict(new Dictionary(t)))
+      .then((t) => {
+        const d = new Dictionary(t);
+        d.setDropped(save.dropped);
+        setDict(d);
+      })
       .catch(() => setFailed(true));
   };
   useEffect(fetchWords, []);
@@ -35,6 +41,7 @@ export function App() {
 
   const change = (edit: (s: Save) => void) => {
     edit(save);
+    dict?.setDropped(save.dropped);
     setKept(persist(save));
     redraw((n) => n + 1);
   };
@@ -45,21 +52,37 @@ export function App() {
   const finish = (round: Round, found: string[], seconds: number) => {
     const result = review(round, found, save);
     change((s) => record(round, result, seconds, s, dict!));
-    setView({ at: 'review', round, result, seconds });
+    setView(result.missed.length ? { at: 'catchup', round, result, seconds } : { at: 'review', round, result, seconds, caught: [] });
   };
   const home = () => setView({ at: 'home' });
 
   switch (view.at) {
     case 'play':
       return <Play key={view.key} round={view.round} dict={dict!} settings={save.settings} onDone={(f, s) => finish(view.round, f, s)} onQuit={home} />;
+    case 'catchup': {
+      const { round, result, seconds } = view;
+      return (
+        <CatchUp
+          round={round}
+          result={round.mode === 'rush' ? `${result.score} ${result.score === 1 ? 'point' : 'points'}` : `${result.studyFound} of ${result.studyTotal}`}
+          missed={result.missed}
+          found={result.found}
+          settings={save.settings}
+          onDrop={(w) => change((s) => dropWord(s, w))}
+          onDone={(caught) => setView({ at: 'review', round, result, seconds, caught })}
+        />
+      );
+    }
     case 'review':
       return (
         <ReviewView
           round={view.round}
           result={view.result}
           seconds={view.seconds}
+          caught={view.caught}
           save={save}
           onToggle={(w) => change((s) => (s.words[w]?.due === undefined ? addComeback(s, w) : dropComeback(s, w)))}
+          onDrop={(w) => change((s) => dropWord(s, w))}
           onReplay={() =>
             setView({ at: 'play', key: ++plays.current, round: { ...view.round, replay: { score: view.result.score, share: view.result.share } } })
           }

@@ -101,7 +101,7 @@ time.low { color: var(--line) }
 .tally b { color: var(--text); font-size: 26px; font-weight: 800 }
 .stage { width: 100%; max-width: min(520px, calc(100dvh - 300px)); min-width: min(100%, 270px); margin: auto }
 .now b { color: var(--line); font-weight: 800 }
-.with-slots .stage { max-width: min(520px, calc(100dvh - 340px)) }
+.with-slots .stage, .catchup .stage { max-width: min(520px, calc(100dvh - 340px)) }
 .now { text-align: center; font-size: 25px; font-weight: 750; min-height: 44px; line-height: 44px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
 .now.good { color: var(--line) }
 .now.bad, .now.again { color: var(--soft); font-size: 19px }
@@ -118,12 +118,30 @@ time.low { color: var(--line) }
 .slots .got i { background: var(--line); color: var(--ink) }
 .keys { display: none; color: var(--soft); font-size: 15px }
 
+/* After a round: the words left */
+.catchup-start { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 18px; text-align: center }
+.catchup-start p { max-width: 24em; text-wrap: balance }
+.catchup-start .big b { font-size: 112px; display: block }
+.catchup-start .go { min-width: 260px }
+.left { color: var(--soft); font-size: 19px }
+.left b { color: var(--line); font-size: 44px; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums }
+.now small { font-size: 17px; font-weight: 500; color: var(--soft) }
+.now .slots { justify-content: center; gap: 4px; padding-top: 4px; flex-wrap: nowrap }
+.now .slots i { width: 28px; height: 36px; line-height: 39px; font-size: 21px }
+.hint polyline { fill: none; stroke: var(--line); stroke-width: .07; stroke-linecap: round }
+.board .hint circle { fill: #fffdf5; stroke: var(--line); stroke-width: .07 }
+.lengths { display: flex; flex-wrap: wrap; gap: 6px }
+.lengths li { background: var(--deep); border-radius: 8px; padding: 5px 10px 3px; font-size: 15px; color: var(--soft) }
+.lengths b { color: var(--text) }
+.lengths .got { opacity: .5 }
+.catchup .found { max-height: 56px }
+
 /* Review */
 .review { display: grid; gap: 20px }
 .big { color: var(--soft); font-size: 20px }
 .big b { color: var(--line); font-size: 68px; font-weight: 900; line-height: 1; letter-spacing: -.03em }
 .map { background: var(--deep); border-radius: 24px; padding: 12px; width: 100%; max-width: 440px; justify-self: center }
-.shown { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 6px 0 }
+.shown { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 52px; padding: 6px 6px 0 }
 .shown b { font-size: 22px; font-weight: 800; overflow-wrap: anywhere }
 .shown span { color: var(--soft); flex: 1; white-space: nowrap }
 .shown .plain { background: var(--wall) }
@@ -190,8 +208,8 @@ input, textarea { width: 100%; min-height: 44px; border-radius: 10px; border: 2p
   .play { grid-template: auto 1fr / minmax(0, 1fr) 300px; gap: 12px 48px }
   .play header { grid-column: 1 / -1 }
   .play aside { padding-top: 54px }
-  .stage, .with-slots .stage { max-width: min(620px, calc(100dvh - 190px)); margin-top: 0 }
-  .found { max-height: 50dvh; font-size: 19px }
+  .stage, .with-slots .stage, .catchup .stage { max-width: min(620px, calc(100dvh - 190px)); margin-top: 0 }
+  .found, .catchup .found { max-height: 50dvh; font-size: 19px }
   .keys { display: block }
   .review { grid-template: auto auto 1fr auto / 440px minmax(0, 1fr); gap: 20px 56px }
   .review header, .result { grid-column: 1 / -1 }

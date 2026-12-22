@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { findPath, solve } from '../src/engine/board';
 import { seeded } from '../src/engine/random';
-import { record, review } from '../src/engine/review';
+import { hintLetters, record, review } from '../src/engine/review';
 import { comebackRound, familyRound, longRound, rushRound, shortRound, type Round } from '../src/engine/rounds';
-import { addComeback, comebacks, countWord, dueComebacks, emptySave, parseSave } from '../src/engine/store';
+import { addComeback, comebacks, countWord, dropWord, dueComebacks, emptySave, parseSave } from '../src/engine/store';
 import { dict } from './helpers';
 
 describe('rounds', () => {
@@ -67,6 +67,25 @@ describe('review', () => {
     expect([found, seen]).toEqual([1, r.studyTotal]);
     expect(dueComebacks(save).sort()).toEqual([...r.added].sort());
   });
+  it('never asks for a dropped word again', () => {
+    const save = emptySave();
+    expect(review(round, [], save).missed.map((w) => w.word)).toContain('mine');
+    addComeback(save, 'mine');
+    dropWord(save, 'mine');
+    expect(comebacks(save)).toEqual([]);
+    expect(review(round, [], save).missed.map((w) => w.word)).not.toContain('mine');
+    expect(review(round, ['mine'], save).score).toBe(1);
+    dict.setDropped(save.dropped);
+    expect([dict.isStudy('mine'), dict.has('mine')]).toEqual([false, true]);
+    dict.setDropped([]);
+    expect(dict.tier('mine')).toBe(1);
+  });
+  it('gives away a word in three hints', () => {
+    const steps = (w: string) => [1, 2, 3].map((s) => hintLetters(w, s));
+    expect(steps('cat')).toEqual([1, 2, 3]);
+    expect(steps('planets')).toEqual([1, 4, 7]);
+    expect(steps('quit')).toEqual([2, 2, 4]);
+  });
   it('stops adding comebacks once there are thirty', () => {
     const save = emptySave();
     dict.words.slice(5000, 5028).forEach((w) => addComeback(save, w));
@@ -101,6 +120,8 @@ describe('comebacks', () => {
     const save = emptySave();
     addComeback(save, 'stone');
     expect(parseSave(JSON.stringify(save))).toEqual(save);
+    const { dropped: _, ...older } = save;
+    expect(parseSave(JSON.stringify(older))).toEqual(save);
     expect(parseSave('{"version":2}')).toBeNull();
     expect(parseSave('hello')).toBeNull();
   });
