@@ -2,7 +2,7 @@ import type { BoardWord } from './board';
 import { type Pattern, patternOf, relation } from './families';
 import type { Round } from './rounds';
 import { type PointTable, points } from './score';
-import { type RoundRecord, type Save, addComeback, comebacks, countWord } from './store';
+import { type RoundLog, type RoundRecord, type Save, addComeback, comebacks, countWord } from './store';
 import { type Dictionary, STUDY_TIER } from './words';
 
 /** Several misses that one found word should have led to. */
@@ -91,7 +91,7 @@ export function review(round: Round, found: readonly string[], save: Save): Revi
 }
 
 /** Writes a finished round into the save: word counts, comebacks and, for a new rush, the progress chart. */
-export function record(round: Round, r: Review, seconds: number, save: Save, dict: Dictionary): void {
+export function record(round: Round, r: Review, seconds: number, save: Save, dict: Dictionary, log?: RoundLog): void {
   if (round.replay) return;
   save.turn++;
   const got = new Set(r.found);
@@ -115,5 +115,6 @@ export function record(round: Round, r: Review, seconds: number, save: Save, dic
     seconds: Math.max(1, Math.round(seconds)),
     size: round.board.size,
     patterns,
+    ...(log && { log }),
   });
 }

@@ -186,6 +186,18 @@ th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--edge
 .bars i { height: 12px; background: var(--deep); border-radius: 0 4px 4px 0 }
 .bars u { display: block; height: 100%; background: var(--rush); border-radius: 0 4px 4px 0 }
 .bars b { text-align: right }
+.spots { display: grid; gap: 18px; align-items: center }
+.compass { width: 100%; max-width: 280px; justify-self: center; background: var(--deep); border-radius: 24px }
+.compass .ring { fill: none; stroke: var(--edge); stroke-width: 2; stroke-dasharray: 3 5 }
+.compass rect { fill: var(--glaze) }
+.compass polyline { stroke: var(--arrow); stroke-width: 6 }
+.compass polygon { fill: var(--arrow) }
+.compass text { fill: var(--soft); font-size: 14px }
+.usual { --arrow: #5f9693 } .weak { --arrow: var(--rush) } .strong { --arrow: var(--comeback) }
+.compass .weak text, .compass .strong text { fill: var(--text); font-weight: 800 }
+.spot-list { display: grid; gap: 12px }
+.spot-list b { display: block; font-size: 18px }
+h3 { margin: 10px 0 0; font-size: 17px }
 legend { font-weight: 700; padding: 0 0 8px }
 .pick { display: flex; flex-wrap: wrap; gap: 6px }
 .points { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin-top: -10px }
@@ -217,5 +229,6 @@ input, textarea { width: 100%; min-height: 44px; border-radius: 10px; border: 2p
   .words { grid-area: 3 / 2 }
   .review footer { grid-column: 1 / -1; grid-template-columns: 240px 240px }
   .tiles { grid-template-columns: repeat(4, 1fr) }
+  .spots { grid-template-columns: 280px minmax(0, 1fr); gap: 32px }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }

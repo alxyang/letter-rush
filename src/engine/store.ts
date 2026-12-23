@@ -22,6 +22,16 @@ export interface WordStat {
   due?: number;
 }
 
+/** Everything done in a rush, kept so old rounds can be looked at in new ways later. */
+export interface RoundLog {
+  tiles: string[];
+  minLength: number;
+  /** Each word found: the word, the second it was found, and its route (a base-36 digit per tile, empty if typed). */
+  found: [string, number, string][];
+  /** Each try that wasn't a word: what was spelled, and when. */
+  wrong: [string, number][];
+}
+
 export interface RoundRecord {
   at: number;
   score: number;
@@ -34,6 +44,8 @@ export interface RoundRecord {
   size: number;
   /** Pattern: [found, on the board]. */
   patterns: Partial<Record<Pattern, [number, number]>>;
+  /** Missing on rounds played before logs were kept, and on the oldest ones. */
+  log?: RoundLog;
 }
 
 export interface Save {
@@ -58,6 +70,8 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const KEY = 'letter-rush:v1';
 const MAX_ROUNDS = 1000;
+/** Logs are the bulk of a save, so only recent rounds keep theirs. */
+const MAX_LOGS = 300;
 
 export const emptySave = (): Save => ({ version: 1, settings: { ...DEFAULT_SETTINGS }, turn: 0, rounds: [], words: {}, dropped: [] });
 
@@ -83,6 +97,7 @@ export function load(): Save {
 /** False if the browser wouldn't keep it (private mode, storage full). */
 export function persist(save: Save): boolean {
   if (save.rounds.length > MAX_ROUNDS) save.rounds.splice(0, save.rounds.length - MAX_ROUNDS);
+  for (const r of save.rounds.slice(0, -MAX_LOGS)) delete r.log;
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
     return true;

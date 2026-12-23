@@ -176,6 +176,12 @@ async function run(name, options, phone) {
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('letter-rush:v1')));
   assert.equal((await saved()).rounds.length, 1);
   assert.deepEqual((await saved()).dropped, [unwanted]);
+  // The round is logged for the blind spots: what was found, when, and the route if it was swiped.
+  const { log } = (await saved()).rounds[0];
+  assert.equal(log.tiles.length, 16);
+  assert.equal(log.found[0][0], words[0].word);
+  assert.equal(log.found[0][2], phone ? words[0].path.map((c) => c.toString(36)).join('') : '');
+  if (!phone) assert.equal(log.wrong[0][0], 'zzzz');
 
   // The same board again: it isn't counted twice.
   await button('Replay this board').click();
@@ -251,6 +257,8 @@ async function run(name, options, phone) {
   await page.locator('.chart').hover({ position: { x: 150, y: 60 } });
   await page.locator('.chart p:not(.still)').waitFor();
   await noSideways();
+  await page.getByRole('heading', { name: 'Blind spots' }).waitFor();
+  assert.equal(await page.locator('.compass text').count(), 8);
   await shot('progress', true);
 
   assert.deepEqual(errors, []);

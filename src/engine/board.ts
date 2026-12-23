@@ -69,6 +69,27 @@ function trace(board: Board, word: string): { reached: number; path: number[] } 
   return { reached, path };
 }
 
+/** The word's only route, or null if it has none or more than one. */
+export function onlyRoute(board: Board, word: string): number[] | null {
+  const near = neighbours(board.size);
+  const path: number[] = [];
+  let only: number[] | null = null;
+  let count = 0;
+  const step = (cell: number, at: number): void => {
+    const tile = board.tiles[cell];
+    if (count > 1 || path.includes(cell) || !word.startsWith(tile, at)) return;
+    path.push(cell);
+    const next = at + tile.length;
+    if (next === word.length) {
+      count++;
+      only = [...path];
+    } else for (const n of near[cell]) step(n, next);
+    path.pop();
+  };
+  for (let i = 0; i < board.tiles.length; i++) step(i, 0);
+  return count === 1 ? only : null;
+}
+
 /** Every word on the board, in alphabetical order. */
 export function solve(board: Board, dict: Dictionary, minLength = 3): BoardWord[] {
   const boardMask = letterMask(board.tiles.join(''));

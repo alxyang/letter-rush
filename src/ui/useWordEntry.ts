@@ -12,8 +12,8 @@ export function useWordEntry(p: {
   board: Board;
   active: boolean;
   sound: boolean;
-  /** Decides on a finished word and says how it went. */
-  judge: (word: string) => Note;
+  /** Decides on a finished word and says how it went. `route` is the tiles swiped or tapped, empty if it was typed. */
+  judge: (word: string, route: number[]) => Note;
   /** Escape, when there is nothing typed to clear. */
   onEscape?: () => void;
 }) {
@@ -27,10 +27,10 @@ export function useWordEntry(p: {
     setPath([]);
     setTyped('');
   };
-  const submit = (word: string) => {
+  const submit = (word: string, route: number[]) => {
     setTyped('');
     if (word.length < 2) return setPath([]);
-    const n = p.judge(word);
+    const n = p.judge(word, route);
     setNote(n);
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
@@ -46,7 +46,7 @@ export function useWordEntry(p: {
     if (!done && next.length > path.length) play('step', p.sound);
     if (note) setNote(null);
     setPath(next);
-    if (done) submit(spell(p.board, next));
+    if (done) submit(spell(p.board, next), next);
   };
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -58,7 +58,7 @@ export function useWordEntry(p: {
     else if (e.key === 'Backspace') next = next.slice(0, -1);
     else if (e.key === 'Enter' && typed) {
       e.preventDefault();
-      return submit(typed);
+      return submit(typed, []);
     } else return;
     e.preventDefault();
     drawing.current = false;

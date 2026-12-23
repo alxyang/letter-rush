@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Round } from '../engine/rounds';
 import { points } from '../engine/score';
-import type { Settings } from '../engine/store';
+import type { RoundLog, Settings } from '../engine/store';
 import type { Dictionary } from '../engine/words';
 import { BoardView } from './BoardView';
 import { MODES } from './modes';
@@ -14,7 +14,7 @@ export function Play(p: {
   round: Round;
   dict: Dictionary;
   settings: Settings;
-  onDone: (found: string[], seconds: number) => void;
+  onDone: (found: string[], seconds: number, log: RoundLog) => void;
   onQuit: () => void;
 }) {
   const { round, dict, settings } = p;
@@ -28,13 +28,14 @@ export function Play(p: {
   const played = useRef(0);
   const since = useRef(0);
   const over = useRef(false);
+  const log = useRef<RoundLog>({ tiles: board.tiles, minLength: settings.minLength, found: [], wrong: [] });
 
   const elapsed = () => played.current + (since.current ? (performance.now() - since.current) / 1000 : 0);
   const finish = (words: string[]) => {
     if (over.current) return;
     over.current = true;
     play('end', settings.sound);
-    p.onDone(words, round.seconds ? Math.min(elapsed(), round.seconds) : elapsed());
+    p.onDone(words, round.seconds ? Math.min(elapsed(), round.seconds) : elapsed(), log.current);
   };
   const go = () => {
     since.current = performance.now();
@@ -72,16 +73,19 @@ export function Play(p: {
     };
   }, [stage]);
 
-  const judge = (word: string): Note => {
+  const judge = (word: string, route: number[]): Note => {
     const W = word.toUpperCase();
+    const at = Math.round(elapsed());
     if (found.includes(word)) return { text: `${W}: already found`, kind: 'again' };
     if (word === round.base) return { text: `${W} is the starting word`, kind: 'again' };
     if (word.length < (mode === 'long' ? 6 : mode === 'rush' ? settings.minLength : 3)) return { text: `${W}: too short`, kind: 'bad' };
     if (mode === 'short' && word.length > 4) return { text: `${W}: too long for this drill`, kind: 'again' };
+    if (!dict.has(word)) log.current.wrong.push([word, at]);
     if (!dict.has(word)) return { text: `${W}: not in the word list`, kind: 'bad' };
     if (!playable.has(word)) return { text: `${W}: not on this board`, kind: 'bad' };
     if (mode === 'family' && !targets.includes(word)) return { text: `${W}: a word, but not a relative`, kind: 'again' };
     const next = [...found, word];
+    log.current.found.push([word, at, route.map((c) => c.toString(36)).join('')]);
     setFound(next);
     if (targets.length && targets.every((t) => next.includes(t))) setTimeout(() => finish(next), 650);
     return { text: `${W} +${points(word, settings.points)}`, kind: 'good' };

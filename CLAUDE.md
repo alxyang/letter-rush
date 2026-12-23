@@ -18,6 +18,7 @@ Pushing to `main` publishes to GitHub Pages (`.github/workflows/pages.yml`), at 
   - `rounds.ts` what each mode plays; `review.ts` judging a round and writing it to the save
   - `words.ts` also holds the player's dropped words (`setDropped`): they score but are never asked for
   - `families.ts` related words and the patterns progress is counted by
+  - `insights.ts` blind spots, worked out from the raw round logs each time (so new questions can be asked of old rounds). `tests/player.ts` makes players with known habits: check both that a real habit is caught and that a player without one isn't told they have one
   - `store.ts` the save (localStorage `letter-rush:v1`) and when missed words come back
 - `src/ui/` Preact screens. A round is `Play`, then `CatchUp` (the words left, with hints), then `ReviewView`; both boards take words through `useWordEntry`. `BoardView.tsx` has the swiping: a swipe always starts a new word, taps continue one.
 

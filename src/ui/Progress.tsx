@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks';
 import { type Pattern, PATTERNS } from '../engine/families';
 import { comebacks, type RoundRecord, type Save } from '../engine/store';
+import type { Dictionary } from '../engine/words';
+import { BlindSpots } from './BlindSpots';
 import { Chart } from './Chart';
 
 const MEASURES = {
@@ -12,7 +14,7 @@ type Measure = keyof typeof MEASURES;
 const mean = (n: number[]) => n.reduce((a, b) => a + b, 0) / (n.length || 1);
 const RECENT = 20;
 
-export function Progress({ save, onHome, onDrop }: { save: Save; onHome: () => void; onDrop: (word: string) => void }) {
+export function Progress({ save, dict, onHome, onDrop }: { save: Save; dict: Dictionary | null; onHome: () => void; onDrop: (word: string) => void }) {
   const [measure, setMeasure] = useState<Measure>('share');
   const { rounds, turn } = save;
   const m = MEASURES[measure];
@@ -83,6 +85,8 @@ export function Progress({ save, onHome, onDrop }: { save: Save; onHome: () => v
               ))}
             </ul>
           </section>
+
+          {dict && <BlindSpots save={save} dict={dict} />}
         </>
       )}
 

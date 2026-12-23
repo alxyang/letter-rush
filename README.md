@@ -15,6 +15,7 @@ It runs entirely in the browser. There is no server and no account, and your pro
   - **Long haul**: hidden words of six letters or more.
   - **Return trip**: words you missed, on new boards, until you've found each three times running.
 - **Progress**: points found, words a minute, word length, and the kinds of word you find least.
+- **Blind spots**: every rush is recorded, so Progress can show the directions, turns, starting places and letter pairs you overlook. Each is compared with what you'd be expected to find given a word's length and how common it is, and only differences too big to be luck are called out. That takes about 25 rushes for directions and 50 or more for letter pairs.
 
 Percentages count only common and familiar words. Rare ones score but are never held against you.
 

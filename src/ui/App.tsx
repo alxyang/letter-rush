@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { record, review, type Review } from '../engine/review';
 import { makeRound, type Mode, type Round } from '../engine/rounds';
-import { addComeback, dropComeback, dropWord, load, persist, type Save } from '../engine/store';
+import { addComeback, dropComeback, dropWord, load, persist, type RoundLog, type Save } from '../engine/store';
 import { Dictionary } from '../engine/words';
 import { CatchUp } from './CatchUp';
 import { Home } from './Home';
@@ -49,16 +49,16 @@ export function App() {
     const round = dict && makeRound(mode, dict, save, Math.random);
     setView(round ? { at: 'play', round, key: ++plays.current } : { at: 'home' });
   };
-  const finish = (round: Round, found: string[], seconds: number) => {
+  const finish = (round: Round, found: string[], seconds: number, log: RoundLog) => {
     const result = review(round, found, save);
-    change((s) => record(round, result, seconds, s, dict!));
+    change((s) => record(round, result, seconds, s, dict!, log));
     setView(result.missed.length ? { at: 'catchup', round, result, seconds } : { at: 'review', round, result, seconds, caught: [] });
   };
   const home = () => setView({ at: 'home' });
 
   switch (view.at) {
     case 'play':
-      return <Play key={view.key} round={view.round} dict={dict!} settings={save.settings} onDone={(f, s) => finish(view.round, f, s)} onQuit={home} />;
+      return <Play key={view.key} round={view.round} dict={dict!} settings={save.settings} onDone={(f, s, log) => finish(view.round, f, s, log)} onQuit={home} />;
     case 'catchup': {
       const { round, result, seconds } = view;
       return (
@@ -91,7 +91,7 @@ export function App() {
         />
       );
     case 'progress':
-      return <Progress save={save} onHome={home} onDrop={(w) => change((s) => dropComeback(s, w))} />;
+      return <Progress save={save} dict={dict} onHome={home} onDrop={(w) => change((s) => dropComeback(s, w))} />;
     case 'settings':
       return <SettingsView save={save} change={change} onHome={home} />;
     default:
