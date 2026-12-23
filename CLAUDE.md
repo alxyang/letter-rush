@@ -8,6 +8,8 @@ It is an original game. Keep it that way: its own name, art, sounds and boards, 
 
 `npm run dev`, `npm test`, `npm run build` (typechecks too), then `npm run e2e` (plays `dist/`, so build first; `SHOTS=<folder>` saves screenshots).
 
+Pushing to `main` publishes to GitHub Pages (`.github/workflows/pages.yml`), at https://alxyang.github.io/letter-rush/.
+
 ## Layout
 
 - `src/engine/` no DOM, all tested

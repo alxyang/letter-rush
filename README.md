@@ -32,6 +32,6 @@ npm run build    # static site in dist/
 npm run e2e      # plays the built game in a browser (needs Playwright)
 ```
 
-`dist/` works on any static host, in any folder. On an iPhone, open the site in Safari and use Share, then Add to Home Screen.
+Every push to `main` is tested, built and published to GitHub Pages at <https://alxyang.github.io/letter-rush/> (`.github/workflows/pages.yml`). `dist/` also works on any other static host, in any folder. On an iPhone, open the site in Safari and use Share, then Add to Home Screen.
 
 `npm run words` rebuilds `public/words.txt` from the open word lists credited in `THIRD_PARTY.md`.
