@@ -41,6 +41,10 @@ const goals = (round: Round, save: Save) => {
   return round.all.filter((w) => (round.mode === 'rush' ? w.tier <= STUDY_TIER : t.has(w.word)) && !save.dropped.includes(w.word));
 };
 
+/** The missed words to chase after a round. Three-letter ones can still be found then, but there are too many to ask for. */
+const CHASE_FROM = 4;
+export const toChase = <W extends { word: string }>(missed: readonly W[]) => missed.filter((w) => w.word.length >= CHASE_FROM);
+
 /** How many letters to give away: the first, then half, then the whole word. */
 export const hintLetters = (word: string, step: number) =>
   step >= 3 ? word.length : step === 2 ? Math.max(2, Math.ceil(word.length / 2)) : 1 + Number(word.startsWith('qu'));

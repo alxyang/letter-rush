@@ -1,5 +1,6 @@
 import { type Board, onlyRoute, solve } from './board';
 import { areas, leads, longestGap } from './coach';
+import { toChase } from './review';
 import { type PointTable, points, POINT_PRESETS } from './score';
 import type { RoundRecord } from './store';
 import { type Dictionary, STUDY_TIER } from './words';
@@ -38,6 +39,8 @@ export interface Losses {
   late: number;
   /** Only found afterwards once the whole word was given. */
   unknown: number;
+  /** Other three-letter words, which aren't chased after a round. */
+  short: number;
   rest: number;
 }
 
@@ -210,7 +213,7 @@ export function analyse(rounds: readonly RoundRecord[], dict: Dictionary, droppe
         if (lead.stretch(w.word)) tally('stretch', w.hit);
         if (lead.flip(w.word)) tally('flip', w.hit);
       }
-      for (const [, given] of log.caught ?? []) tally('spot', given < 3);
+      for (const c of toChase((log.caught ?? []).map(([word, given]) => ({ word, given })))) tally('spot', c.given < 3);
       for (const _ of log.found) tally('wrong', false);
       for (const _ of log.wrong) tally('wrong', true);
     }
@@ -231,13 +234,13 @@ export function analyse(rounds: readonly RoundRecord[], dict: Dictionary, droppe
 
   let losses: Losses | null = null;
   if (recent.length >= FEWEST) {
-    losses = { stretch: 0, flip: 0, late: 0, unknown: 0, rest: 0 };
+    losses = { stretch: 0, flip: 0, late: 0, unknown: 0, short: 0, rest: 0 };
     for (const { log, words } of recent) {
       const lead = leads(log.found.map((f) => f[0]));
       const caught = new Map(log.caught ?? []);
       for (const w of words) {
         if (w.hit) continue;
-        const why = lead.stretch(w.word) ? 'stretch' : lead.flip(w.word) ? 'flip' : !caught.has(w.word) ? 'rest' : caught.get(w.word)! < 3 ? 'late' : 'unknown';
+        const why = lead.stretch(w.word) ? 'stretch' : lead.flip(w.word) ? 'flip' : !caught.has(w.word) ? (toChase([w]).length ? 'rest' : 'short') : caught.get(w.word)! < 3 ? 'late' : 'unknown';
         losses[why] += points(w.word, table) / recent.length;
       }
     }

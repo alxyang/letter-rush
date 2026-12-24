@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type BoardWord, spell } from '../engine/board';
-import { hintLetters } from '../engine/review';
+import { hintLetters, toChase } from '../engine/review';
 import type { Round } from '../engine/rounds';
 import type { Settings } from '../engine/store';
 import { BoardView } from './BoardView';
 import { play } from './sound';
 import { type Note, useWordEntry } from './useWordEntry';
 
-/** After a round: the same board with no clock, to find every word that was missed, with a hint every few seconds. */
+/** After a round: the same board with no clock, to find the longer words that were missed, with a hint every few seconds.
+    Missed three-letter words are taken too, but aren't counted or hinted at. */
 export function CatchUp(p: {
   round: Round;
   /** What the round came to, such as "24 points". */
@@ -28,7 +29,9 @@ export function CatchUp(p: {
   const [hint, setHint] = useState<{ word: string; step: number } | null>(null);
   const over = useRef(false);
 
-  const left = missed.filter((w) => !caught.includes(w.word) && !dropped.includes(w.word));
+  const chase = toChase(missed);
+  const short = missed.length - chase.length;
+  const left = chase.filter((w) => !caught.includes(w.word) && !dropped.includes(w.word));
   const more = () => setHint((h) => (h ? { ...h, step: Math.min(3, h.step + 1) } : left[0] ? { word: left[0].word, step: 1 } : null));
 
   const moreNow = useRef(more);
@@ -60,12 +63,12 @@ export function CatchUp(p: {
   const judge = (word: string): Note => {
     const W = word.toUpperCase();
     if (caught.includes(word) || p.found.includes(word) || word === round.base) return { text: `${W}: already found`, kind: 'again' };
-    if (!left.some((w) => w.word === word))
+    if (!missed.some((w) => w.word === word) || dropped.includes(word))
       return round.all.some((w) => w.word === word) ? { text: `${W}: a word, but not on your list`, kind: 'again' } : { text: `${W}: not one of them`, kind: 'bad' };
     setCaught([...caught, word]);
     p.onCatch(word, hint?.word === word ? hint.step : 0);
     if (hint?.word === word) setHint(null);
-    return { text: `${W}, ${left.length - 1} left`, kind: 'good' };
+    return { text: left.some((w) => w.word === word) ? `${W}, ${left.length - 1} left` : `${W}, a bonus`, kind: 'good' };
   };
   const entry = useWordEntry({ board: round.board, active: on, sound: settings.sound, judge });
 
@@ -78,7 +81,7 @@ export function CatchUp(p: {
   const target = hint && missed.find((w) => w.word === hint.word);
   const letters = target ? hintLetters(target.word, hint.step) : 0;
   const route = target ? target.path.filter((_, i) => spell(round.board, target.path.slice(0, i + 1)).length <= letters) : [];
-  const lengths = [...new Set(missed.map((w) => w.word.length))].sort((a, b) => a - b);
+  const lengths = [...new Set(chase.map((w) => w.word.length))].sort((a, b) => a - b);
 
   if (!on)
     return (
@@ -86,6 +89,7 @@ export function CatchUp(p: {
         <h1>Round over</h1>
         <p class="big"><b>{left.length}</b> {left.length === 1 ? 'word' : 'words'} left</p>
         <p>You made {p.result}. Now see if you can get the ones you missed. There’s no clock, and you’ll get a hint every {settings.hintEvery} seconds.</p>
+        {short > 0 && <p class="aside">{short === 1 ? 'One three-letter word isn’t' : `${short} three-letter words aren’t`} in the count. You can still find {short === 1 ? 'it' : 'them'}.</p>}
         <button class="go" onClick={() => setOn(true)}><b>{left.length === 1 ? 'Find the last one' : 'Find the rest'}</b></button>
         <button class="plain" onClick={() => finish([])}>See the review</button>
       </main>

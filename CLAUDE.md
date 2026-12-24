@@ -29,7 +29,7 @@ Pushing to `main` publishes to GitHub Pages (`.github/workflows/pages.yml`), at 
 ## Rules
 
 - Saves already on people's devices must keep loading. Add fields with defaults in `parseSave`; don't rename any.
-- Percentages count tiers 1 and 2 only. Replays are never recorded. Words caught after a rush only go in its log (`caught`, with how much had been given away), never in its score.
+- Percentages count tiers 1 and 2 only. Replays are never recorded. The chase after a round (`toChase`) counts and hints only at words of four letters or more; shorter ones are accepted as a bonus. Words caught after a rush only go in its log (`caught`, with how much had been given away), never in its score.
 - A round keeps the point table it was scored by (`table`). `rescore` brings logged rounds up to date on loading and on leaving Settings; it takes about a millisecond a round, so don't run it on every change.
 - Use relative URLs, so the build works from any folder.
 - Every screen has to work on a phone (390 wide, a round fits without scrolling) and a computer (1440×900).

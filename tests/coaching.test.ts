@@ -5,7 +5,7 @@ import { CORE, coreCount, coreState } from '../src/engine/core';
 import { flipSets } from '../src/engine/flips';
 import { analyse } from '../src/engine/insights';
 import { seeded } from '../src/engine/random';
-import { record, rescore, review } from '../src/engine/review';
+import { record, rescore, review, toChase } from '../src/engine/review';
 import { points } from '../src/engine/score';
 import { coreRound, type Round } from '../src/engine/rounds';
 import { countWord, dropWord, emptySave, parseSave, type RoundLog, type RoundRecord } from '../src/engine/store';
@@ -68,9 +68,16 @@ describe('weaknesses', () => {
     expect(x.losses!.unknown).toBeCloseTo(3);
     expect(x.losses!.stretch).toBeGreaterThan(0);
     expect(x.losses!.flip).toBeGreaterThan(0);
+    expect(x.losses!.short).toBeGreaterThan(0);
     expect(x.toLearn).toEqual(['treed']);
     expect(x.habits.find((h) => h.key === 'gap')).toEqual({ key: 'gap', now: 60, before: null });
     expect(x.habits.find((h) => h.key === 'spot')!.now).toBeCloseTo(2 / 3);
+  });
+  it('asks for the longer misses only, and leaves short ones out of how many were spotted', () => {
+    expect(toChase([{ word: 'tea' }, { word: 'rain' }, { word: 'quit' }]).map((w) => w.word)).toEqual(['rain', 'quit']);
+    const caught: [string, number][] = [['rain', 0], ['treed', 3], ['ten', 0], ['sea', 0]];
+    const x = analyse(Array.from({ length: 6 }, () => past(log([['mine', 5], ['late', 20], ['ear', 30]], { caught }))), dict);
+    expect(x.habits.find((h) => h.key === 'spot')!.now).toBeCloseTo(0.5);
   });
   it('forgets a word to learn once it is found', () => {
     const a = past(log([['mine', 5], ['late', 20], ['ear', 30]], { caught: [['treed', 3]] }));

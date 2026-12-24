@@ -131,7 +131,14 @@ async function run(name, options, phone) {
   const left = async () => Number(await page.locator('.left b').innerText());
   const shown = async () => (await page.locator('.now .slots').innerText()).replace(/\s/g, '').toLowerCase();
   const total = await left();
-  assert.ok(total > 25, 'plenty left to find');
+  assert.ok(total > 10, 'plenty left to find');
+  // Three-letter words are taken, but not counted.
+  const small = await page.evaluate(() => [...document.querySelectorAll('.lengths li')].map((l) => l.innerText));
+  assert.ok(small.length && small.every((l) => !l.startsWith('3')), 'no threes in the count');
+  const three = short[2];
+  await enter(three);
+  await page.getByText(`${three.word.toUpperCase()}, a bonus`).waitFor();
+  assert.equal(await left(), total);
   assert.equal(await page.locator('.now .slots').count(), 0, 'no hint straight away');
   await page.locator('.now .slots').waitFor();
   const first = await shown();
@@ -182,7 +189,8 @@ async function run(name, options, phone) {
   assert.equal(log.found[0][0], words[0].word);
   assert.equal(log.found[0][2], phone ? words[0].path.map((c) => c.toString(36)).join('') : '');
   if (!phone) assert.equal(log.wrong[0][0], 'zzzz');
-  assert.deepEqual(log.caught[0], [given, 3], 'a word caught after the whole of it was given');
+  assert.deepEqual(log.caught.slice(0, 2), [[three.word, 0], [given, 3]], 'words caught, and how much of each was given');
+  assert.ok(given.length > 3 && unwanted.length > 3, 'hints are for the longer words');
   await page.getByRole('heading', { name: 'Coaching' }).waitFor();
   assert.ok((await page.locator('.coach li').count()) >= 1);
 
@@ -197,6 +205,11 @@ async function run(name, options, phone) {
   await button('Home').click();
 
   // Drills
+  const review = async () => {
+    // With nothing longer than three letters missed, the review comes straight up.
+    await page.locator('.catchup-start, .review').waitFor();
+    if (await page.locator('.catchup-start').count()) await button('See the review').click();
+  };
   for (const [label, id] of [[/Core 1,000/, 'core'], [/Connections/, 'family'], [/Short hops/, 'short'], [/Long haul/, 'long'], [/Return trip/, 'comeback']]) {
     await button(label).click();
     await button('Go').click();
@@ -208,7 +221,7 @@ async function run(name, options, phone) {
     await shot(`drill-${id}`);
     await noSideways();
     await button('I’m done').click();
-    await button('See the review').click();
+    await review();
     await page.getByRole('heading', { name: /review/ }).waitFor();
     if (id === 'family') await shot('drill-review', true);
     await button('Home').click();

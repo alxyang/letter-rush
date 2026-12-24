@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { findPath } from '../engine/board';
 import type { Tip } from '../engine/coach';
-import type { Review } from '../engine/review';
+import { type Review, toChase } from '../engine/review';
 import type { Round } from '../engine/rounds';
 import { points } from '../engine/score';
 import type { Save } from '../engine/store';
@@ -43,6 +43,16 @@ export function ReviewView(p: {
   const [all, setAll] = useState(false);
   useEffect(() => setAll(false), [tab]);
 
+  // Three-letter words weren't asked for after the round, so they're counted apart.
+  const chased = toChase(r.missed);
+  const got = chased.filter((w) => p.caught.includes(w.word)).length;
+  const bonus = r.missed.filter((w) => p.caught.includes(w.word)).length - got;
+  const longer = chased.length < r.missed.length ? 'longer word' : 'word';
+  const caught = [
+    got > 0 && (got === chased.length ? `every ${longer} you’d missed` : `${got} of the ${chased.length} ${longer}s you’d missed`),
+    bonus > 0 && `${bonus} of three letters`,
+  ].filter(Boolean);
+
   const pct = Math.round(r.share * 100);
   const perMinute = p.seconds >= 1 ? r.found.length / (p.seconds / 60) : 0;
   const words = tab === 'missed' ? r.missed.map((w) => w.word) : tab === 'found' ? r.found : r.missedRare.map((w) => w.word);
@@ -64,7 +74,7 @@ export function ReviewView(p: {
           {rush
             ? `You found ${r.studyFound} of the ${r.studyTotal} words worth knowing here, ${pct}% of their points, at ${perMinute.toFixed(1)} words a minute.`
             : r.missed.length ? 'The ones you missed are below.' : 'You found every one.'}
-          {p.caught.length > 0 && ` Then you caught ${p.caught.length === p.result.missed.length ? 'every word you’d missed' : `${p.caught.length} of the ${p.result.missed.length} you’d missed`}.`}
+          {caught.length > 0 && ` Then you caught ${caught.join(', and ')}.`}
           {before !== undefined && ` Last time on this board: ${before}%.`}
         </p>
       </section>

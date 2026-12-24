@@ -7,7 +7,7 @@ It runs entirely in the browser. There is no server and no account, and your pro
 ## How it trains you
 
 - **Rush**: a full board against the clock. A 3-letter word scores 1 and each extra letter adds 1, or set the points, board size, clock and shortest word to match the rules you play by. Changing the points rescores past rushes that were recorded.
-- **The words left**: when a round ends, the same board stays up with no clock and a count of the words you missed. Find them all if you can. Every five seconds (or up to 30, in Settings) you get a hint for one of them: its first letter, then half the word, then all of it.
+- **The words left**: when a round ends, the same board stays up with no clock and a count of the words of four letters or more that you missed. Find them all if you can. Missed three-letter words are still taken, but aren't counted or hinted at. Every five seconds (or up to 30, in Settings) you get a hint for one of them: its first letter, then half the word, then all of it.
 - **Review**: every word that was on the board, most useful misses first. Tap one to see its route, or replay the board. It also points out near misses, such as "You found PLATE but not PLATES or PETAL".
 - **Coaching**: the two or three things that cost you most in that rush, with the drill for each: words you didn't stretch or flip, an ending you kept missing, a part of the board you left alone, a long gap without a word.
 - **Drills**

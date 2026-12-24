@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { coach, type Tip } from '../engine/coach';
 import { type FlipSet, flipSets } from '../engine/flips';
-import { MAX_COMEBACKS, record, rescore, review, type Review } from '../engine/review';
+import { MAX_COMEBACKS, record, rescore, review, type Review, toChase } from '../engine/review';
 import { makeRound, type Round } from '../engine/rounds';
 import { addComeback, comebacks, dropComeback, dropWord, load, persist, type RoundLog, type Save } from '../engine/store';
 import { Dictionary } from '../engine/words';
@@ -61,7 +61,7 @@ export function App() {
     const result = review(round, found, save);
     const tips = coach(round, result.found, result.missed, log, seconds, save.settings.points, dict!);
     change((s) => record(round, result, seconds, s, dict!, log));
-    setView(result.missed.length ? { at: 'catchup', round, result, seconds, tips } : { at: 'review', round, result, seconds, tips, caught: [] });
+    setView(toChase(result.missed).length ? { at: 'catchup', round, result, seconds, tips } : { at: 'review', round, result, seconds, tips, caught: [] });
   };
   const caughtOne = (round: Round, word: string, given: number) => {
     const log = round.mode === 'rush' && !round.replay && save.rounds.at(-1)?.log;

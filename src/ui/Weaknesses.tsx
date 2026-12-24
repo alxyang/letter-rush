@@ -7,6 +7,7 @@ const LOSS_NAMES: [keyof Losses, string, string][] = [
   ['flip', 'Same letters as words you found', 'Flips'],
   ['late', 'Words you knew but didn’t spot in time', 'Core 1,000'],
   ['unknown', 'Words you had to be given', 'Return trip'],
+  ['short', 'Other three-letter words', 'Short hops'],
   ['rest', 'Everything else', ''],
 ];
 
