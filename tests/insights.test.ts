@@ -4,7 +4,7 @@ import { analyse, startOf } from '../src/engine/insights';
 import { dict } from './helpers';
 import { leftward, rounds } from './player';
 
-const habits = (i: ReturnType<typeof analyse>) => [...i.directions, ...i.turns, ...i.starts].filter((f) => f.verdict).map((f) => f.key);
+const habits = (i: ReturnType<typeof analyse>) => [...i.directions, ...i.turns, ...i.starts, ...i.areas].filter((f) => f.verdict).map((f) => f.key);
 
 describe('blind spots', () => {
   it('finds a word’s route only when there is just one', () => {
@@ -37,6 +37,6 @@ describe('blind spots', () => {
   });
   it('skips rounds played before logs were kept', () => {
     const old = rounds(12, 8).map(({ log: _, ...r }) => r);
-    expect(analyse(old, dict)).toMatchObject({ rounds: 0, pairs: [], pace: null, wrong: 0 });
+    expect(analyse(old, dict)).toMatchObject({ rounds: 0, pairs: [], pace: null, habits: [], losses: null, toLearn: [] });
   });
 });

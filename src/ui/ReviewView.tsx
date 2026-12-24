@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { findPath } from '../engine/board';
+import type { Tip } from '../engine/coach';
 import type { Review } from '../engine/review';
 import type { Round } from '../engine/rounds';
 import { points } from '../engine/score';
 import type { Save } from '../engine/store';
 import { BoardView } from './BoardView';
-import { MODES } from './modes';
+import { type Drill, MODES } from './modes';
 
 const FIRST = 15;
 const list = (words: string[]) => {
@@ -20,6 +21,8 @@ export function ReviewView(p: {
   save: Save;
   /** The misses found afterwards, with no clock. */
   caught: string[];
+  tips: Tip[];
+  onDrill: (drill: Drill) => void;
   onToggle: (word: string) => void;
   onDrop: (word: string) => void;
   onReplay: () => void;
@@ -73,12 +76,12 @@ export function ReviewView(p: {
             <>
               <b>{shown.toUpperCase()}</b> <span>{points(shown, save.settings.points)} {points(shown, save.settings.points) === 1 ? 'pt' : 'pts'}</span>
               {r.missed.some((w) => w.word === shown) && (
-                <>
+                <span class="acts">
                   <button class="plain" onClick={() => { p.onDrop(shown); setShown(r.missed.find((w) => w.word !== shown)?.word ?? null); }}>Not a word to me</button>
                   <button class="plain" aria-pressed={isComeback(shown)} onClick={() => p.onToggle(shown)}>
                     {isComeback(shown) ? 'Coming back' : 'Bring it back'}
                   </button>
-                </>
+                </span>
               )}
             </>
           )}
@@ -86,6 +89,20 @@ export function ReviewView(p: {
       </section>
 
       <section class="words">
+        {p.tips.length > 0 && (
+          <div class="coach">
+            <h2>Coaching</h2>
+            <ul>
+              {p.tips.map((t) => (
+                <li key={t.title}>
+                  <h3>{t.title}</h3>
+                  <p>{t.text}</p>
+                  {t.drill && <button class="plain" onClick={() => p.onDrill(t.drill!)}>Practise with {MODES[t.drill].name}</button>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {r.clusters.length > 0 && (
           <div class="nearly">
             <h2>Within reach</h2>

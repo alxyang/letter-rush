@@ -1,8 +1,8 @@
 import type { Board } from '../engine/board';
-import type { Mode } from '../engine/rounds';
+import { coreCount } from '../engine/core';
 import { comebacks, dueComebacks, type Save } from '../engine/store';
 import { BoardView } from './BoardView';
-import { DRILLS, MODES } from './modes';
+import { type Drill, DRILLS, MODES } from './modes';
 
 const SIGN: Board = { size: 4, tiles: [...'letturreshaniodg'] };
 /** Spells LETTER, then RUSH. */
@@ -16,12 +16,13 @@ export function Home(p: {
   failed: boolean;
   kept: boolean;
   onRetry: () => void;
-  onStart: (m: Mode) => void;
+  onStart: (m: Drill) => void;
   onOpen: (v: 'progress' | 'settings') => void;
 }) {
   const { settings, rounds } = p.save;
   const waiting = comebacks(p.save).length;
   const due = dueComebacks(p.save).length;
+  const learned = coreCount(p.save).learned;
   const last = rounds.slice(-10);
   const share = last.reduce((n, r) => n + r.share, 0) / (last.length || 1);
 
@@ -49,6 +50,7 @@ export function Home(p: {
                 <button disabled={!p.ready || empty} onClick={() => p.onStart(m)}>
                   <b>{MODES[m].name}</b>
                   <span>{empty ? 'Opens once you’ve missed a few words in a rush' : MODES[m].about}</span>
+                  {m === 'core' && learned > 0 && <em>{learned} learned</em>}
                   {m === 'comeback' && waiting > 0 && <em>{due ? `${due} due` : `${waiting} waiting`}</em>}
                 </button>
               </li>

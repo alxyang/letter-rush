@@ -9,6 +9,8 @@ export interface Settings {
   points: PointTable;
   /** Slip a couple of due comebacks into ordinary rounds. */
   mixIn: boolean;
+  /** Seconds between hints for the words left after a round. */
+  hintEvery: number;
   sound: boolean;
 }
 
@@ -20,6 +22,8 @@ export interface WordStat {
   streak: number;
   /** The round number from which it should come back. */
   due?: number;
+  /** The last few sightings, oldest first: 1 found, 0 missed. */
+  last?: string;
 }
 
 /** Everything done in a rush, kept so old rounds can be looked at in new ways later. */
@@ -30,6 +34,8 @@ export interface RoundLog {
   found: [string, number, string][];
   /** Each try that wasn't a word: what was spelled, and when. */
   wrong: [string, number][];
+  /** Words found afterwards with no clock, and how much of each had been given away: 0 nothing, 1 a letter, 2 half, 3 all. */
+  caught?: [string, number][];
 }
 
 export interface RoundRecord {
@@ -44,6 +50,8 @@ export interface RoundRecord {
   size: number;
   /** Pattern: [found, on the board]. */
   patterns: Partial<Record<Pattern, [number, number]>>;
+  /** The point table it was scored by. Missing on rounds from before that was kept. */
+  table?: string;
   /** Missing on rounds played before logs were kept, and on the oldest ones. */
   log?: RoundLog;
 }
@@ -57,6 +65,16 @@ export interface Save {
   words: Record<string, WordStat>;
   /** Words the player doesn't count as real, never asked for again. */
   dropped: string[];
+  /** Runs of the flips drill. */
+  flips: FlipRecord[];
+}
+
+export interface FlipRecord {
+  at: number;
+  /** Sets finished, and words found of those shown. */
+  sets: number;
+  found: number;
+  of: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -65,6 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   minLength: 3,
   points: [...POINT_PRESETS[0].table],
   mixIn: true,
+  hintEvery: 5,
   sound: true,
 };
 
@@ -73,14 +92,31 @@ const MAX_ROUNDS = 1000;
 /** Logs are the bulk of a save, so only recent rounds keep theirs. */
 const MAX_LOGS = 300;
 
-export const emptySave = (): Save => ({ version: 1, settings: { ...DEFAULT_SETTINGS }, turn: 0, rounds: [], words: {}, dropped: [] });
+export const emptySave = (): Save => ({ version: 1, settings: { ...DEFAULT_SETTINGS }, turn: 0, rounds: [], words: {}, dropped: [], flips: [] });
+
+/** The table every save started with before points went up with each letter. */
+const OLD_DEFAULT = '1,1,2,3,5,11';
+
+/** Tables saved before the last entry (letters past 8) was added have six. The old default moves to the new one. */
+function readTable(t: unknown): PointTable {
+  if (!Array.isArray(t) || t.length < 6 || t.join() === OLD_DEFAULT) return [...POINT_PRESETS[0].table];
+  return [...t.map(Number), 0].slice(0, 7) as PointTable;
+}
 
 /** Reads a save from text, or null if it isn't one. */
 export function parseSave(text: string): Save | null {
   try {
     const s = JSON.parse(text) as Partial<Save>;
     if (s?.version !== 1 || !Array.isArray(s.rounds) || typeof s.words !== 'object' || !s.words) return null;
-    return { version: 1, settings: { ...DEFAULT_SETTINGS, ...s.settings }, turn: Number(s.turn) || 0, rounds: s.rounds, words: s.words, dropped: Array.isArray(s.dropped) ? s.dropped : [] };
+    return {
+      version: 1,
+      settings: { ...DEFAULT_SETTINGS, ...s.settings, points: readTable(s.settings?.points) },
+      turn: Number(s.turn) || 0,
+      rounds: s.rounds,
+      words: s.words,
+      dropped: Array.isArray(s.dropped) ? s.dropped : [],
+      flips: Array.isArray(s.flips) ? s.flips : [],
+    };
   } catch {
     return null;
   }
@@ -134,6 +170,7 @@ export function countWord(save: Save, word: string, found: boolean): void {
   const stat = (save.words[word] ??= { seen: 0, found: 0, streak: 0 });
   stat.seen++;
   if (found) stat.found++;
+  stat.last = ((stat.last ?? '') + (found ? '1' : '0')).slice(-5);
   if (stat.due === undefined) return;
   if (!found) {
     stat.streak = 0;

@@ -182,6 +182,9 @@ async function run(name, options, phone) {
   assert.equal(log.found[0][0], words[0].word);
   assert.equal(log.found[0][2], phone ? words[0].path.map((c) => c.toString(36)).join('') : '');
   if (!phone) assert.equal(log.wrong[0][0], 'zzzz');
+  assert.deepEqual(log.caught[0], [given, 3], 'a word caught after the whole of it was given');
+  await page.getByRole('heading', { name: 'Coaching' }).waitFor();
+  assert.ok((await page.locator('.coach li').count()) >= 1);
 
   // The same board again: it isn't counted twice.
   await button('Replay this board').click();
@@ -194,7 +197,7 @@ async function run(name, options, phone) {
   await button('Home').click();
 
   // Drills
-  for (const [label, id] of [[/Connections/, 'family'], [/Short hops/, 'short'], [/Long haul/, 'long'], [/Return trip/, 'comeback']]) {
+  for (const [label, id] of [[/Core 1,000/, 'core'], [/Connections/, 'family'], [/Short hops/, 'short'], [/Long haul/, 'long'], [/Return trip/, 'comeback']]) {
     await button(label).click();
     await button('Go').click();
     if (id !== 'short') {
@@ -210,6 +213,44 @@ async function run(name, options, phone) {
     if (id === 'family') await shot('drill-review', true);
     await button('Home').click();
   }
+
+  // Flips: every word a few letters make, on a small board.
+  await button(/Flips/).click();
+  await button('Go').click();
+  const study = await page.evaluate(() => fetch('./words.txt').then((r) => r.text())).then((text) => {
+    let prev = '';
+    const by = new Map();
+    for (const m of text.matchAll(/([A-Z])([a-z]*)([1-4]?)/g)) {
+      prev = prev.slice(0, m[1].charCodeAt(0) - 65) + m[2];
+      if (prev.length > 4 || !(m[3] === '1' || m[3] === '2')) continue;
+      const k = [...prev].sort().join('');
+      by.set(k, [...(by.get(k) ?? []), prev]);
+    }
+    return by;
+  });
+  let flipped = 0;
+  for (let set = 0; set < 3; set++) {
+    const letters = await page.locator('.board .letters b').allInnerTexts();
+    const answers = study.get(letters.join('').toLowerCase().split('').sort().join('')).filter((w) => w !== unwanted);
+    assert.equal(await page.locator('.big-slots li').count(), answers.length);
+    if (set === 0) await shot('flips');
+    for (const w of answers) {
+      const cells = [];
+      for (const c of w) cells.push(letters.findIndex((l, i) => l.toLowerCase() === c && !cells.includes(i)));
+      await enter({ word: w, path: cells });
+      flipped++;
+      await page.waitForFunction((n) => document.querySelector('.tally b').textContent === String(n), flipped);
+    }
+    await page.waitForFunction((was) => [...document.querySelectorAll('.board .letters b')].map((b) => b.innerText).join() !== was, letters.join());
+  }
+  await noSideways();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), `${name}: flips fits without scrolling`);
+  await button('Show me and move on').click();
+  await button('Finish').click();
+  await page.getByText('The ones that got away').waitFor();
+  await shot('flips-over');
+  assert.equal((await saved()).flips[0].found, flipped);
+  await button('Home').first().click();
 
   // Finding every target ends a drill by itself.
   await button(/Return trip/).click();
@@ -231,6 +272,7 @@ async function run(name, options, phone) {
   await noSideways();
   await shot('settings', true);
   await button('Home').click();
+  assert.equal((await saved()).rounds[0].table, '1,2,4,7,11,16,5', 'past rounds are rescored');
   await page.clock.install();
   await button(/Start a rush.*5×5 board, 1:00/).click();
   await button('Go').click();
@@ -240,6 +282,25 @@ async function run(name, options, phone) {
   await button('See the review').click();
   await page.getByRole('heading', { name: 'Rush review' }).waitFor();
   await button('Home').click();
+
+  // A save this version can't read is left alone, and one with the old points is upgraded and rescored.
+  const mine = await page.evaluate(() => localStorage.getItem('letter-rush:v1'));
+  const open = async (text) => {
+    await page.evaluate((t) => localStorage.setItem('letter-rush:v1', t), text);
+    await page.reload();
+    await button(/Start a rush/).waitFor();
+    await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((b) => /Start a rush/.test(b.innerText) && b.disabled));
+  };
+  await open('{"version":99}');
+  assert.equal(await page.evaluate(() => localStorage.getItem('letter-rush:v1')), '{"version":99}');
+  const old = JSON.parse(mine);
+  old.settings.points = [1, 1, 2, 3, 5, 11];
+  delete old.flips;
+  for (const r of old.rounds) delete r.table;
+  await open(JSON.stringify(old));
+  assert.deepEqual((await saved()).settings.points, [1, 2, 3, 4, 5, 6, 1]);
+  assert.ok((await saved()).rounds.every((r) => r.table === '1,2,3,4,5,6,1'), `${name}: old rounds are rescored on opening`);
+  await open(mine);
 
   // Progress, with a history to draw.
   await page.evaluate(() => {
@@ -258,7 +319,17 @@ async function run(name, options, phone) {
   await page.locator('.chart p:not(.still)').waitFor();
   await noSideways();
   await page.getByRole('heading', { name: 'Blind spots' }).waitFor();
+  await page.getByRole('heading', { name: 'Where your points go' }).waitFor();
+  await page.getByRole('heading', { name: 'Habits' }).waitFor();
+  await page.locator('.core-bar').waitFor();
   assert.equal(await page.locator('.compass text').count(), 8);
+  assert.ok(await page.evaluate(() => {
+    const box = document.querySelector('.compass').getBoundingClientRect();
+    return [...document.querySelectorAll('.compass text')].every((t) => {
+      const r = t.getBoundingClientRect();
+      return r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom;
+    });
+  }), `${name}: the compass shows its labels whole`);
   await shot('progress', true);
 
   assert.deepEqual(errors, []);

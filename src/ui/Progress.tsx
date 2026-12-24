@@ -1,9 +1,11 @@
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { type Pattern, PATTERNS } from '../engine/families';
+import { analyse } from '../engine/insights';
 import { comebacks, type RoundRecord, type Save } from '../engine/store';
 import type { Dictionary } from '../engine/words';
 import { BlindSpots } from './BlindSpots';
 import { Chart } from './Chart';
+import { CoreProgress, Weaknesses } from './Weaknesses';
 
 const MEASURES = {
   share: { name: 'Points found', of: (r: RoundRecord) => r.share * 100, show: (n: number) => `${Math.round(n)}%`, about: 'Share of the points available from words worth knowing' },
@@ -19,6 +21,10 @@ export function Progress({ save, dict, onHome, onDrop }: { save: Save; dict: Dic
   const { rounds, turn } = save;
   const m = MEASURES[measure];
   const recent = rounds.slice(-RECENT);
+  const x = useMemo(() => dict && analyse(rounds, dict, save.dropped, save.settings.points), [dict, rounds.length]);
+  // Rounds from before logs were kept can't be rescored, so they only count when there are no others.
+  const table = save.settings.points.join();
+  const alike = rounds.filter((r) => r.table === table);
 
   const totals = new Map<Pattern, [number, number]>();
   for (const r of recent)
@@ -44,7 +50,7 @@ export function Progress({ save, dict, onHome, onDrop }: { save: Save; dict: Dic
             {(Object.keys(MEASURES) as Measure[]).map((k) => (
               <div key={k}><dt>{MEASURES[k].name}</dt><dd>{MEASURES[k].show(mean(rounds.slice(-10).map(MEASURES[k].of)))}</dd></div>
             ))}
-            <div><dt>Best score</dt><dd>{Math.max(...rounds.map((r) => r.score))}</dd></div>
+            <div><dt>Best score</dt><dd>{Math.max(...(alike.length ? alike : rounds).map((r) => r.score))}</dd></div>
           </dl>
           <p class="aside">The first three are averages of your last {Math.min(10, rounds.length)} {rounds.length === 1 ? 'rush' : 'rushes'}.</p>
 
@@ -72,6 +78,9 @@ export function Progress({ save, dict, onHome, onDrop }: { save: Save; dict: Dic
             </details>
           </section>
 
+          <CoreProgress save={save} />
+          {x && <Weaknesses x={x} />}
+
           <section>
             <h2>What you find least</h2>
             <p class="aside">How many of each kind you found, over your last {recent.length} {recent.length === 1 ? 'rush' : 'rushes'}. Weakest first.</p>
@@ -86,7 +95,7 @@ export function Progress({ save, dict, onHome, onDrop }: { save: Save; dict: Dic
             </ul>
           </section>
 
-          {dict && <BlindSpots save={save} dict={dict} />}
+          {x && <BlindSpots x={x} />}
         </>
       )}
 

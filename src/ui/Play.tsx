@@ -88,13 +88,13 @@ export function Play(p: {
     log.current.found.push([word, at, route.map((c) => c.toString(36)).join('')]);
     setFound(next);
     if (targets.length && targets.every((t) => next.includes(t))) setTimeout(() => finish(next), 650);
-    return { text: `${W} +${points(word, settings.points)}`, kind: 'good' };
+    return { text: `${W} +${points(word, settings.points)}${dict.tier(word) === 3 ? ', rare' : ''}`, kind: 'good' };
   };
   const entry = useWordEntry({ board, active: stage === 'on', sound: settings.sound, judge, onEscape: pause });
   const { note, path } = entry;
 
   const score = found.reduce((n, w) => n + points(w, settings.points), 0);
-  const slots = mode === 'family' || mode === 'long' || mode === 'comeback';
+  const slots = mode === 'family' || mode === 'long' || mode === 'core' || mode === 'comeback';
   const nextHint = targets.find((t) => !found.includes(t) && (hints[t] ?? 0) < t.length);
   const hit = targets.filter((t) => found.includes(t)).length;
 

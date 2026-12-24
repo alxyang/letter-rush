@@ -7,9 +7,6 @@ import { BoardView } from './BoardView';
 import { play } from './sound';
 import { type Note, useWordEntry } from './useWordEntry';
 
-/** Seconds between hints. */
-const EVERY = 5;
-
 /** After a round: the same board with no clock, to find every word that was missed, with a hint every few seconds. */
 export function CatchUp(p: {
   round: Round;
@@ -18,6 +15,8 @@ export function CatchUp(p: {
   missed: BoardWord[];
   found: string[];
   settings: Settings;
+  /** A word was found, after this much had been given away: 0 nothing, 1 a letter, 2 half, 3 all of it. */
+  onCatch: (word: string, given: number) => void;
   onDrop: (word: string) => void;
   onDone: (caught: string[]) => void;
 }) {
@@ -39,7 +38,7 @@ export function CatchUp(p: {
     let waited = 0;
     const id = setInterval(() => {
       if (!document.hidden) waited += 0.25;
-      if (waited < EVERY) return;
+      if (waited < settings.hintEvery) return;
       waited = 0;
       play('tick', settings.sound);
       moreNow.current();
@@ -64,6 +63,7 @@ export function CatchUp(p: {
     if (!left.some((w) => w.word === word))
       return round.all.some((w) => w.word === word) ? { text: `${W}: a word, but not on your list`, kind: 'again' } : { text: `${W}: not one of them`, kind: 'bad' };
     setCaught([...caught, word]);
+    p.onCatch(word, hint?.word === word ? hint.step : 0);
     if (hint?.word === word) setHint(null);
     return { text: `${W}, ${left.length - 1} left`, kind: 'good' };
   };
@@ -85,7 +85,7 @@ export function CatchUp(p: {
       <main class={`catchup-start m-${round.mode}`}>
         <h1>Round over</h1>
         <p class="big"><b>{left.length}</b> {left.length === 1 ? 'word' : 'words'} left</p>
-        <p>You made {p.result}. Now see if you can get the ones you missed. There’s no clock, and you’ll get a hint every {EVERY} seconds.</p>
+        <p>You made {p.result}. Now see if you can get the ones you missed. There’s no clock, and you’ll get a hint every {settings.hintEvery} seconds.</p>
         <button class="go" onClick={() => setOn(true)}><b>{left.length === 1 ? 'Find the last one' : 'Find the rest'}</b></button>
         <button class="plain" onClick={() => finish([])}>See the review</button>
       </main>

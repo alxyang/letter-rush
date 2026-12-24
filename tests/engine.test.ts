@@ -79,6 +79,8 @@ describe('families', () => {
 });
 
 it('scores by length', () => {
-  const t = POINT_PRESETS[0].table;
-  expect(['ab', 'cat', 'late', 'plate', 'plates', 'planets', 'planetary'].map((w) => points(w, t))).toEqual([0, 1, 1, 2, 3, 5, 11]);
+  const words = ['ab', 'cat', 'late', 'plate', 'plates', 'planets', 'planning', 'planetary', 'planetaria'];
+  const by = (name: string) => words.map((w) => points(w, POINT_PRESETS.find((p) => p.name === name)!.table));
+  expect(by('By length')).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(by('Tabletop')).toEqual([0, 1, 1, 2, 3, 5, 11, 11, 11]);
 });

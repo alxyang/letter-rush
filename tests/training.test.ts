@@ -49,7 +49,7 @@ describe('review', () => {
 
   it('links misses to the words that should have led to them', () => {
     const r = review(round, ['mine', 'late'], emptySave());
-    expect(r.score).toBe(2);
+    expect(r.score).toBe(4);
     const mine = r.clusters.find((c) => c.found === 'mine')!;
     expect(mine.missed).toEqual(expect.arrayContaining(['mined', 'miner']));
     expect(r.missed.map((w) => w.word)).not.toContain('mine');
@@ -74,7 +74,7 @@ describe('review', () => {
     dropWord(save, 'mine');
     expect(comebacks(save)).toEqual([]);
     expect(review(round, [], save).missed.map((w) => w.word)).not.toContain('mine');
-    expect(review(round, ['mine'], save).score).toBe(1);
+    expect(review(round, ['mine'], save).score).toBe(2);
     dict.setDropped(save.dropped);
     expect([dict.isStudy('mine'), dict.has('mine')]).toEqual([false, true]);
     dict.setDropped([]);

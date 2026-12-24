@@ -30,7 +30,7 @@ export function BoardView({ board, path, hint, onPath, flash, animate, label }: 
   const cellAt = (x: number, y: number, within: number) => {
     const c = Math.floor(x);
     const r = Math.floor(y);
-    if (c < 0 || r < 0 || c >= size || r >= size) return -1;
+    if (c < 0 || r < 0 || c >= size || r >= size || tiles[r * size + c] === '.') return -1;
     return Math.hypot(x - c - 0.5, y - r - 0.5) <= within ? r * size + c : -1;
   };
   const visit = (cell: number) => {
@@ -94,7 +94,7 @@ export function BoardView({ board, path, hint, onPath, flash, animate, label }: 
       onPointerUp={up}
       onPointerCancel={up}
     >
-      <div class="grid">{tiles.map((_, i) => <i key={i} class={on.has(i) ? 'on' : ''} />)}</div>
+      <div class="grid">{tiles.map((t, i) => <i key={i} class={t === '.' ? 'hole' : ''} />)}</div>
       <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         {hint && hint.length > 0 && (
           <g class="hint">
@@ -111,7 +111,7 @@ export function BoardView({ board, path, hint, onPath, flash, animate, label }: 
         )}
       </svg>
       <div class="grid letters">
-        {tiles.map((t, i) => <b key={i} class={on.has(i) ? 'on' : ''}>{t === 'qu' ? 'Qu' : t.toUpperCase()}</b>)}
+        {tiles.map((t, i) => <b key={i} class={on.has(i) ? 'on' : ''}>{t === 'qu' ? 'Qu' : t === '.' ? '' : t.toUpperCase()}</b>)}
       </div>
     </div>
   );

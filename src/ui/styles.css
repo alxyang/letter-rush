@@ -14,12 +14,16 @@
   --short: #ffcb45;
   --long: #86ccff;
   --comeback: #bfe36c;
+  --core: #6fe3d6;
+  --flips: #cdb4ff;
   --line: var(--rush);
 }
 .m-family { --line: var(--family) }
 .m-short { --line: var(--short) }
 .m-long { --line: var(--long) }
 .m-comeback { --line: var(--comeback) }
+.m-core { --line: var(--core) }
+.m-flips { --line: var(--flips) }
 
 *, *::before, *::after { box-sizing: border-box }
 * { min-width: 0 }
@@ -54,7 +58,8 @@ header { display: flex; align-items: center; gap: 16px }
 .board.live { touch-action: none; cursor: pointer }
 .board .grid, .board svg { position: absolute; inset: 0; width: 100%; height: 100% }
 .board .grid { display: grid; grid-template: repeat(var(--n), 1fr) / repeat(var(--n), 1fr); container-type: size }
-.n4 { --n: 4 } .n5 { --n: 5 }
+.board .hole { visibility: hidden }
+.n2 { --n: 2 } .n4 { --n: 4 } .n5 { --n: 5 }
 .board i { margin: 4%; border-radius: 16%; background: linear-gradient(160deg, #fffdf5, var(--glaze) 45%, #ece5d0); box-shadow: 0 3px 0 var(--glaze-low), 0 5px 10px #0004 }
 .board b { display: grid; place-items: center; color: var(--ink); font-weight: 800; line-height: 1; font-size: calc(54cqw / var(--n)); padding-top: .12em; pointer-events: none }
 .board svg { overflow: visible; pointer-events: none }
@@ -136,14 +141,31 @@ time.low { color: var(--line) }
 .lengths .got { opacity: .5 }
 .catchup .found { max-height: 56px }
 
+/* Flips */
+.flips .stage { max-width: min(340px, calc(100dvh - 330px)) }
+.flips .n2 b { font-size: calc(48cqw / 2) }
+.big-slots { justify-content: center }
+.slots.big-slots i { width: 30px; height: 38px; line-height: 41px; font-size: 22px }
+.flips .row { justify-content: center }
+.flip-list { display: flex; flex-wrap: wrap; gap: 8px }
+.flip-list li { display: flex; flex-wrap: wrap; gap: 0 10px; padding: 8px 12px 6px; border-radius: 10px; background: var(--deep); font-weight: 750; color: var(--flips) }
+.flip-list .got { color: var(--soft); font-weight: 500 }
+
 /* Review */
+.coach { display: grid; gap: 12px; width: 100% }
+.coach ul { display: grid; gap: 18px }
+.coach li { display: grid; gap: 4px; justify-items: start }
+.coach h3 { margin: 0; font-size: 18px; color: var(--line) }
+.coach .plain { margin-top: 6px }
+.coach + .nearly { margin-top: 12px }
 .review { display: grid; gap: 20px }
 .big { color: var(--soft); font-size: 20px }
 .big b { color: var(--line); font-size: 68px; font-weight: 900; line-height: 1; letter-spacing: -.03em }
 .map { background: var(--deep); border-radius: 24px; padding: 12px; width: 100%; max-width: 440px; justify-self: center }
 .shown { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 52px; padding: 6px 6px 0 }
 .shown b { font-size: 22px; font-weight: 800; overflow-wrap: anywhere }
-.shown span { color: var(--soft); flex: 1; white-space: nowrap }
+.shown span { color: var(--soft); flex: 1 0 auto; white-space: nowrap }
+.shown .acts { display: flex; flex: none; gap: 8px; margin-left: auto }
 .shown .plain { background: var(--wall) }
 .shown [aria-pressed=true] { background: var(--comeback); color: var(--ink) }
 .words { display: grid; gap: 14px; align-content: start; justify-items: start }
@@ -186,17 +208,27 @@ th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--edge
 .bars i { height: 12px; background: var(--deep); border-radius: 0 4px 4px 0 }
 .bars u { display: block; height: 100%; background: var(--rush); border-radius: 0 4px 4px 0 }
 .bars b { text-align: right }
+.bars small, .habits small { display: block; color: var(--soft); font-size: 14px; font-weight: 400 }
+.bars.wide li { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 2em }
+.habits { display: grid; gap: 14px }
+.habits div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center }
+.habits dd { font-size: 28px; font-weight: 850; line-height: 1 }
+.learn { white-space: pre-wrap; font-weight: 700; font-size: 18px; line-height: 1.7 }
+.core-bar { display: flex; gap: 2px; height: 16px; background: var(--deep); border-radius: 0 4px 4px 0; overflow: hidden }
+.core-bar u { background: var(--core) } .core-bar .learning { background: #3f8d87 }
+.settings .about { margin-top: -14px }
 .spots { display: grid; gap: 18px; align-items: center }
 .compass { width: 100%; max-width: 280px; justify-self: center; background: var(--deep); border-radius: 24px }
 .compass .ring { fill: none; stroke: var(--edge); stroke-width: 2; stroke-dasharray: 3 5 }
 .compass rect { fill: var(--glaze) }
 .compass polyline { stroke: var(--arrow); stroke-width: 6 }
 .compass polygon { fill: var(--arrow) }
-.compass text { fill: var(--soft); font-size: 14px }
+.compass text { fill: var(--soft); font-size: 15px }
 .usual { --arrow: #5f9693 } .weak { --arrow: var(--rush) } .strong { --arrow: var(--comeback) }
 .compass .weak text, .compass .strong text { fill: var(--text); font-weight: 800 }
 .spot-list { display: grid; gap: 12px }
 .spot-list b { display: block; font-size: 18px }
+.spot-list + .aside { margin-top: 14px }
 h3 { margin: 10px 0 0; font-size: 17px }
 legend { font-weight: 700; padding: 0 0 8px }
 .pick { display: flex; flex-wrap: wrap; gap: 6px }
@@ -220,6 +252,8 @@ input, textarea { width: 100%; min-height: 44px; border-radius: 10px; border: 2p
   .play { grid-template: auto 1fr / minmax(0, 1fr) 300px; gap: 12px 48px }
   .play header { grid-column: 1 / -1 }
   .play aside { padding-top: 54px }
+  .flips-over .result, .flips-over .words { grid-column: 1 / -1; grid-row: auto }
+  .flips .stage { max-width: min(440px, calc(100dvh - 190px)) }
   .stage, .with-slots .stage, .catchup .stage { max-width: min(620px, calc(100dvh - 190px)); margin-top: 0 }
   .found, .catchup .found { max-height: 50dvh; font-size: 19px }
   .keys { display: block }

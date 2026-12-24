@@ -1,7 +1,4 @@
-import { useMemo } from 'preact/hooks';
-import { analyse, DIRECTIONS, type Direction, type Finding, MIN_ROUNDS, MIN_ROUNDS_PAIRS, type Start, type Turn } from '../engine/insights';
-import type { Save } from '../engine/store';
-import type { Dictionary } from '../engine/words';
+import { DIRECTIONS, type Direction, type Finding, type Insights, MIN_ROUNDS, MIN_ROUNDS_PAIRS, type Start, type Turn } from '../engine/insights';
 
 const TURN_NAMES: Record<Turn, string> = {
   straight: 'Routes that run straight on',
@@ -18,12 +15,12 @@ const directionName = (d: Direction) => `Routes going ${d.replace('-', ' and ')}
 const percent = (n: number) => `${Math.round(n * 100)}%`;
 
 /** Habits in how words are found: which routes, places and letter pairs get overlooked. */
-export function BlindSpots({ save, dict }: { save: Save; dict: Dictionary }) {
-  const x = useMemo(() => analyse(save.rounds, dict, save.dropped), [save.rounds.length, dict, save.dropped.length]);
+export function BlindSpots({ x }: { x: Insights }) {
   const named = [
     ...x.directions.map((f) => ({ ...f, name: directionName(f.key) })),
     ...x.turns.map((f) => ({ ...f, name: TURN_NAMES[f.key] })),
     ...x.starts.map((f) => ({ ...f, name: START_NAMES[f.key] })),
+    ...x.areas.map((f) => ({ ...f, name: `Words through the ${f.key}` })),
   ];
   const weak = named.filter((f) => f.verdict === 'weak').sort((a, b) => a.z - b.z);
   const strong = named.filter((f) => f.verdict === 'strong').sort((a, b) => b.z - a.z);
@@ -53,7 +50,7 @@ export function BlindSpots({ save, dict }: { save: Save; dict: Dictionary }) {
               {weak.map((f) => <li key={f.name}><b>{f.name}</b> You find {percent(1 - f.ratio)} fewer than expected.</li>)}
             </ul>
           ) : (
-            <p>No direction, turn or starting place stands out as a weakness{x.rounds < 25 ? ' yet. It takes about 25 rushes to be fairly sure' : ''}.</p>
+            <p>No direction, turn or part of the board stands out as a weakness{x.rounds < 25 ? ' yet. It takes about 25 rushes to be fairly sure' : ''}.</p>
           )}
           {strong.length > 0 && <p class="aside">Your strengths: {strong.map((f) => `${f.name.toLowerCase()} (${percent(f.ratio - 1)} more than expected)`).join(', ')}.</p>}
         </div>
@@ -84,7 +81,6 @@ export function BlindSpots({ save, dict }: { save: Save; dict: Dictionary }) {
           </ul>
         </>
       )}
-      {x.wrong > 0 && <p class="aside">{percent(x.wrong)} of your tries weren’t words.</p>}
 
       <details>
         <summary>See every figure</summary>
@@ -102,12 +98,12 @@ export function BlindSpots({ save, dict }: { save: Save; dict: Dictionary }) {
 function Compass({ directions }: { directions: Finding<Direction>[] }) {
   const unit = 78;
   return (
-    <svg class="compass" viewBox="-130 -130 260 260" role="img"
+    <svg class="compass" viewBox="-150 -135 300 270" role="img"
       aria-label={`Words found by direction, against expected: ${directions.map((f) => `${f.key} ${percent(f.ratio)}`).join(', ')}`}>
       <circle class="ring" r={unit} />
       {directions.map((f) => {
         const a = (DIRECTIONS.indexOf(f.key) * Math.PI) / 4;
-        const end = unit * Math.min(1.35, Math.max(0.42, f.ratio));
+        const end = unit * Math.min(1.25, Math.max(0.42, f.ratio));
         const at = (r: number, turn = 0) => `${(Math.cos(a + turn) * r).toFixed(1)},${(Math.sin(a + turn) * r).toFixed(1)}`;
         const label = Math.max(end, unit) + 20 + 9 * Math.abs(Math.cos(a));
         return (

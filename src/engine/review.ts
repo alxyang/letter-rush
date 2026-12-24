@@ -1,4 +1,5 @@
-import type { BoardWord } from './board';
+import { type Board, type BoardWord, solve } from './board';
+import { isCore } from './core';
 import { type Pattern, patternOf, relation } from './families';
 import type { Round } from './rounds';
 import { type PointTable, points } from './score';
@@ -29,6 +30,8 @@ export interface Review {
 }
 
 const MAX_NEW_COMEBACKS = 6;
+/** Words that turn up on many boards are worth learning ahead of others worth the same. */
+const CORE_BOOST = 1.5;
 /** No more are added past this, so the list stays short enough to clear. */
 export const MAX_COMEBACKS = 30;
 
@@ -60,7 +63,7 @@ export function review(round: Round, found: readonly string[], save: Save): Revi
   const useful = (w: BoardWord) => {
     const s = save.words[w.word];
     const misses = s ? Math.min(s.seen - s.found, 4) : 0;
-    return (points(w.word, table) + (related.has(w.word) ? 1.5 : 0)) * (w.tier === 1 ? 1 : 0.5) * (1 + misses * 0.25);
+    return (points(w.word, table) + (related.has(w.word) ? 1.5 : 0)) * (w.tier === 1 ? 1 : 0.5) * (isCore(w.word) ? CORE_BOOST : 1) * (1 + misses * 0.25);
   };
   const missed = goal
     .filter((w) => !got.has(w.word))
@@ -86,7 +89,8 @@ export function review(round: Round, found: readonly string[], save: Save): Revi
     missed,
     missedRare: round.mode === 'rush' ? round.all.filter((w) => w.tier === 3 && !got.has(w.word)).sort((a, b) => b.word.length - a.word.length) : [],
     clusters,
-    added: missed.filter((w) => w.tier === 1 && save.words[w.word]?.due === undefined).slice(0, room).map((w) => w.word),
+    // The core drill keeps its own track of what to bring back.
+    added: round.mode === 'core' ? [] : missed.filter((w) => w.tier === 1 && save.words[w.word]?.due === undefined).slice(0, room).map((w) => w.word),
   };
 }
 
@@ -115,6 +119,31 @@ export function record(round: Round, r: Review, seconds: number, save: Save, dic
     seconds: Math.max(1, Math.round(seconds)),
     size: round.board.size,
     patterns,
+    table: save.settings.points.join(),
     ...(log && { log }),
   });
+}
+
+/** Scores past rounds again by the current points, so they can be compared. Only rounds with a log can be. True if any changed. */
+export function rescore(save: Save, dict: Dictionary): boolean {
+  let changed = false;
+  const table = save.settings.points;
+  const key = table.join();
+  for (const r of save.rounds) {
+    if (!r.log || r.table === key) continue;
+    const board: Board = { size: r.size, tiles: r.log.tiles };
+    const got = new Set(r.log.found.map((f) => f[0]));
+    let total = 0;
+    let earned = 0;
+    for (const w of solve(board, dict, r.log.minLength)) {
+      if (w.tier > STUDY_TIER) continue;
+      total += points(w.word, table);
+      if (got.has(w.word)) earned += points(w.word, table);
+    }
+    r.score = [...got].reduce((n, w) => n + points(w, table), 0);
+    r.share = total ? earned / total : 0;
+    r.table = key;
+    changed = true;
+  }
+  return changed;
 }

@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { POINT_PRESETS, type PointTable } from '../engine/score';
 import { emptySave, parseSave, type Save, type Settings } from '../engine/store';
 
-const LENGTHS = ['3', '4', '5', '6', '7', '8+'];
+const LENGTHS = ['3 letters', '4 letters', '5 letters', '6 letters', '7 letters', '8 letters', 'Each extra'];
 
 function Choice<T extends string | number>(p: { name: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
   return (
@@ -55,10 +55,11 @@ export function SettingsView({ save, change, onHome }: { save: Save; change: (f:
       <Choice name="Shortest word" value={s.minLength} options={[[3, '3 letters'], [4, '4 letters']]} onPick={(minLength) => set({ minLength })} />
       <Choice name="Points" value={preset} options={POINT_PRESETS.map((x) => [x.name, x.name] as [string, string])}
         onPick={(n) => set({ points: [...POINT_PRESETS.find((x) => x.name === n)!.table] })} />
+      <p class="aside about">{POINT_PRESETS.find((x) => x.name === preset)?.about ?? 'Your own values'}. Changing points rescores your recorded rushes.</p>
       <div class="points">
         {LENGTHS.map((l, i) => (
           <label key={l} for={`points-${i}`}>
-            <span>{l} letters</span>
+            <span>{l}</span>
             <input id={`points-${i}`} type="number" inputMode="numeric" min={0} max={99} value={s.points[i]}
               onChange={(e) => {
                 const table = [...s.points] as PointTable;
@@ -69,6 +70,7 @@ export function SettingsView({ save, change, onHome }: { save: Save; change: (f:
         ))}
       </div>
       <Choice name="Hide missed words in a rush" value={s.mixIn ? 1 : 0} options={[[1, 'Yes, up to two'], [0, 'No']]} onPick={(v) => set({ mixIn: !!v })} />
+      <Choice name="Seconds between hints" value={s.hintEvery} options={[[5, '5'], [10, '10'], [15, '15'], [30, '30']]} onPick={(hintEvery) => set({ hintEvery })} />
       <Choice name="Sound" value={s.sound ? 1 : 0} options={[[1, 'On'], [0, 'Off']]} onPick={(v) => set({ sound: !!v })} />
 
       {save.dropped.length > 0 && (

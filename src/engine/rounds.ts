@@ -1,11 +1,12 @@
 import { type Board, type BoardWord, solve } from './board';
+import { CORE, coreState } from './core';
 import { family } from './families';
 import { packedBoard, seededBoard, toTiles } from './generate';
 import { type Rng, pick, shuffle } from './random';
 import { type Save, comebacks, dueComebacks } from './store';
 import { type Dictionary, STUDY_TIER } from './words';
 
-export type Mode = 'rush' | 'family' | 'short' | 'long' | 'comeback';
+export type Mode = 'rush' | 'family' | 'short' | 'long' | 'core' | 'comeback';
 
 export interface Round {
   mode: Mode;
@@ -120,12 +121,34 @@ export function comebackRound(dict: Dictionary, save: Save, rng: Rng): Round | n
   return best!.targets.length ? best : null;
 }
 
+/** A board packed with words from the core list that aren't learned yet: missed ones first, then the next most valuable. */
+export function coreRound(dict: Dictionary, save: Save, rng: Rng): Round {
+  const todo = CORE.filter((w) => dict.isStudy(w) && toTiles(w) && coreState(save.words[w]) !== 'learned');
+  const met = todo.filter((w) => save.words[w]);
+  const pool = todo.length ? todo : CORE.filter((w) => dict.isStudy(w));
+  const wanted = new Set(todo);
+  let best: Round | null = null;
+  for (let i = 0; i < 12; i++) {
+    const chosen = [...new Set([...shuffle(met.slice(0, 60), rng).slice(0, 4), ...shuffle(pool.slice(0, 120), rng)])].slice(0, 9);
+    const board = packedBoard(4, chosen, rng, 900);
+    const all = solve(board, dict);
+    // Learned words on the board don't need asking for, unless there is little else.
+    const here = all.map((w) => w.word).filter((w) => pool.includes(w) && (wanted.has(w) || !todo.length));
+    const targets = here.slice().sort((a, b) => CORE.indexOf(a) - CORE.indexOf(b)).slice(0, 16).sort(byLength);
+    const round: Round = { mode: 'core', board, all, targets, seconds: 90 };
+    if (targets.length >= 12) return round;
+    if (!best || targets.length > best.targets.length) best = round;
+  }
+  return best!;
+}
+
 export function makeRound(mode: Mode, dict: Dictionary, save: Save, rng: Rng): Round | null {
   switch (mode) {
     case 'rush': return rushRound(dict, save, rng);
     case 'family': return familyRound(dict, save, rng);
     case 'short': return shortRound(dict, save, rng);
     case 'long': return longRound(dict, save, rng);
+    case 'core': return coreRound(dict, save, rng);
     case 'comeback': return comebackRound(dict, save, rng);
   }
 }
